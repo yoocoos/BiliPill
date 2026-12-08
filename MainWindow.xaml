@@ -1,0 +1,262 @@
+<Window x:Class="BiliPill.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="BiliPill"
+        Width="248"
+        Height="42"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        MouseLeftButtonDown="Window_MouseLeftButtonDown"
+        MouseWheel="Window_MouseWheel"
+        MouseRightButtonUp="Window_MouseRightButtonUp">
+
+    <Window.Resources>
+        <!-- Flat clean circular control button -->
+        <Style x:Key="PillCircleButtonStyle" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="RootGrid" RenderTransformOrigin="0.5,0.5">
+                            <Ellipse x:Name="Bg" Fill="#1AFFFFFF"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Fill" Value="#30FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="RootGrid" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <ScaleTransform ScaleX="0.92" ScaleY="0.92"/>
+                                    </Setter.Value>
+                                </Setter>
+                                <Setter TargetName="Bg" Property="Fill" Value="#42FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Flat clean circular avatar / menu button -->
+        <Style x:Key="AvatarButtonStyle" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="RootGrid" RenderTransformOrigin="0.5,0.5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Ellipse x:Name="HoverOverlay" Fill="Transparent"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="HoverOverlay" Property="Fill" Value="#24FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="RootGrid" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <ScaleTransform ScaleX="0.92" ScaleY="0.92"/>
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <!-- Minimal clean outer margin (no drop shadow artifacts, crisp anti-aliased edge) -->
+    <Grid Margin="4">
+        <Border x:Name="PillBorder"
+                CornerRadius="17"
+                BorderThickness="0"
+                Background="#D9000000"
+                RenderOptions.EdgeMode="Unspecified">
+
+            <Grid x:Name="PillInnerGrid">
+                <!-- Main horizontal content -->
+                <Grid x:Name="ContentRow" Margin="5,0,12,0" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition x:Name="Gap1Col" Width="5"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition x:Name="Gap2Col" Width="5"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition x:Name="Gap3Col" Width="9"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- 1. Avatar / Cover / Menu Circle Button with Circular Pink Progress Ring -->
+                    <Button x:Name="AvatarButton"
+                            Grid.Column="0"
+                            Width="24"
+                            Height="24"
+                            Style="{StaticResource AvatarButtonStyle}"
+                            Click="AvatarButton_Click"
+                            ToolTip="点击打开收藏夹 / 扫码登录 / 设置">
+                        <Grid Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Button}}"
+                              Height="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Button}}">
+                            <!-- Inner circular avatar inset slightly to leave clean space for the progress ring -->
+                            <Grid Margin="2">
+                                <Ellipse x:Name="AvatarFallbackBg" Fill="#FFFB7299"/>
+                                <Viewbox x:Name="AvatarFallbackIcon" Margin="3">
+                                    <Path Data="M 14,24 A 3.2,2.4 0 1 1 14,19.2 A 3.2,2.4 0 1 1 14,24 M 17,21 L 17,11 L 25,9.5 L 25,19.5 M 22,22.2 A 3.2,2.4 0 1 1 22,17.4 A 3.2,2.4 0 1 1 22,22.2"
+                                          Width="38" Height="38"
+                                          Stroke="#FFFFFFFF"
+                                          StrokeThickness="2.2"
+                                          StrokeLineJoin="Round"
+                                          StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round"
+                                          Fill="Transparent"/>
+                                </Viewbox>
+                                <Ellipse x:Name="AvatarImageEllipse" Visibility="Collapsed">
+                                    <Ellipse.Fill>
+                                        <ImageBrush x:Name="AvatarImageBrush" Stretch="UniformToFill"/>
+                                    </Ellipse.Fill>
+                                </Ellipse>
+                            </Grid>
+
+                            <!-- Circular progress ring around avatar edge (fixed geometry + StrokeDashArray = zero jitter) -->
+                            <Viewbox IsHitTestVisible="False"
+                                     UseLayoutRounding="False"
+                                     SnapsToDevicePixels="False">
+                                <Grid Width="100" Height="100"
+                                      UseLayoutRounding="False"
+                                      SnapsToDevicePixels="False">
+                                    <!-- Subtle dark outline ring to cleanly separate progress ring from light avatar edges -->
+                                    <Ellipse Width="90" Height="90"
+                                             Stroke="#D9000000"
+                                             StrokeThickness="10"
+                                             Fill="Transparent"/>
+                                    <!-- Subtle translucent ring track -->
+                                    <Ellipse Width="90" Height="90"
+                                             Stroke="#30FFFFFF"
+                                             StrokeThickness="6.5"
+                                             Fill="Transparent"/>
+                                    <!-- Pink active progress ring (starts at 12 o'clock, clockwise, zero geometry rebuild) -->
+                                    <Ellipse x:Name="AvatarProgressRing"
+                                             Width="90" Height="90"
+                                             Stroke="#FFFB7299"
+                                             StrokeThickness="6.5"
+                                             StrokeStartLineCap="Round"
+                                             StrokeEndLineCap="Round"
+                                             StrokeDashCap="Round"
+                                             Fill="Transparent"
+                                             Visibility="Collapsed"
+                                             RenderTransformOrigin="0.5,0.5">
+                                        <Ellipse.RenderTransform>
+                                            <RotateTransform Angle="-90"/>
+                                        </Ellipse.RenderTransform>
+                                    </Ellipse>
+                                </Grid>
+                            </Viewbox>
+                        </Grid>
+                    </Button>
+
+                    <!-- 2. Play / Pause Circle Button -->
+                    <Button x:Name="PlayPauseButton"
+                            Grid.Column="2"
+                            Width="24"
+                            Height="24"
+                            Style="{StaticResource PillCircleButtonStyle}"
+                            Click="PlayPauseButton_Click"
+                            ToolTip="播放 / 暂停">
+                        <Viewbox Margin="6">
+                            <Grid Width="18" Height="18">
+                                <Path x:Name="PlayIcon"
+                                      Data="M 5.5,2.5 L 15.5,9 L 5.5,15.5 Z"
+                                      Fill="#F5FFFFFF"
+                                      Visibility="Visible"/>
+                                <Path x:Name="PauseIcon"
+                                      Data="M 4.2,3 H 7.6 V 15 H 4.2 Z M 10.4,3 H 13.8 V 15 H 10.4 Z"
+                                      Fill="#F5FFFFFF"
+                                      Visibility="Collapsed"/>
+                                <Ellipse x:Name="LoadingIcon"
+                                         Width="13" Height="13"
+                                         Stroke="#CCFFFFFF"
+                                         StrokeThickness="2.2"
+                                         StrokeDashArray="3 2"
+                                         Visibility="Collapsed"
+                                         RenderTransformOrigin="0.5,0.5">
+                                    <Ellipse.RenderTransform>
+                                        <RotateTransform x:Name="LoadingRotate" Angle="0"/>
+                                    </Ellipse.RenderTransform>
+                                </Ellipse>
+                            </Grid>
+                        </Viewbox>
+                    </Button>
+
+                    <!-- 3. Next Track Circle Button (Right-click for Previous) -->
+                    <Button x:Name="NextButton"
+                            Grid.Column="4"
+                            Width="24"
+                            Height="24"
+                            Style="{StaticResource PillCircleButtonStyle}"
+                            Click="NextButton_Click"
+                            MouseRightButtonUp="NextButton_RightClick"
+                            ToolTip="下一首（右键上一首）">
+                        <Viewbox Margin="6">
+                            <Path Data="M 6.5,3.2 L 12.8,9 L 6.5,14.8"
+                                  Width="18" Height="18"
+                                  Stroke="#F5FFFFFF"
+                                  StrokeThickness="2.4"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  Fill="Transparent"/>
+                        </Viewbox>
+                    </Button>
+
+                    <!-- 4. Seamless Loop Marquee Area with Soft Edge Fade -->
+                    <Canvas x:Name="MarqueeHost"
+                            Grid.Column="6"
+                            Height="20"
+                            ClipToBounds="True"
+                            VerticalAlignment="Center"
+                            Background="Transparent"
+                            SizeChanged="MarqueeHost_SizeChanged">
+                        <Canvas.OpacityMask>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Color="#00FFFFFF" Offset="0.0"/>
+                                <GradientStop Color="#FFFFFFFF" Offset="0.04"/>
+                                <GradientStop Color="#FFFFFFFF" Offset="0.93"/>
+                                <GradientStop Color="#00FFFFFF" Offset="1.0"/>
+                            </LinearGradientBrush>
+                        </Canvas.OpacityMask>
+
+                        <TextBlock x:Name="StatusText1"
+                                   Canvas.Left="0"
+                                   Text="点击左侧圆圈 · 选择收藏夹"
+                                   Foreground="#F2FFFFFF"
+                                   FontFamily="Microsoft YaHei UI"
+                                   FontSize="11.5"
+                                   TextOptions.TextFormattingMode="Display"
+                                   TextOptions.TextRenderingMode="ClearType"/>
+
+                        <TextBlock x:Name="StatusText2"
+                                   Canvas.Left="0"
+                                   Visibility="Collapsed"
+                                   Foreground="#F2FFFFFF"
+                                   FontFamily="Microsoft YaHei UI"
+                                   FontSize="11.5"
+                                   TextOptions.TextFormattingMode="Display"
+                                   TextOptions.TextRenderingMode="ClearType"/>
+                    </Canvas>
+                </Grid>
+
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

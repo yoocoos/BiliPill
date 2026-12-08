@@ -1,0 +1,36 @@
+# Build results
+bin/
+obj/
+publish/
+out/
+Release/
+Debug/
+x64/
+x86/
+
+# Visual Studio / IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+
+# Local config, secrets & sensitive files
+config.json
+appsettings.Local.json
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+*.snk
+*.cookie
+cookies.txt
+
+# OS junk
+Thumbs.db
+Desktop.ini
+.DS_Store

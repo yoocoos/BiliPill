@@ -1,0 +1,517 @@
+<Window x:Class="BiliPill.MenuPopupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="BiliPill Menu"
+        Width="372"
+        SizeToContent="Height"
+        MaxHeight="580"
+        WindowStyle="None"
+        WindowStartupLocation="Manual"
+        Opacity="0"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        Deactivated="Window_Deactivated"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Window.Resources>
+        <!-- Compact dark pill button -->
+        <Style x:Key="SmallActionBtn" TargetType="Button">
+            <Setter Property="Background" Value="#24FFFFFF"/>
+            <Setter Property="Foreground" Value="#F0FFFFFF"/>
+            <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#38FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#48FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Primary accent button -->
+        <Style x:Key="AccentBtn" TargetType="Button" BasedOn="{StaticResource SmallActionBtn}">
+            <Setter Property="Background" Value="#D9FB7299"/>
+            <Setter Property="Foreground" Value="#FFFFFFFF"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#FFFB7299"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#FFE25880"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Clean dark ListBoxItem for folders and tracks -->
+        <Style x:Key="DarkListItem" TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="#E8FFFFFF"/>
+            <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="Margin" Value="0,1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bg"
+                                Background="Transparent"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#1EFFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#2DFB7299"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Smooth, pixel-aligned dark slider -->
+        <Style x:Key="DarkSlider" TargetType="Slider">
+            <Setter Property="Minimum" Value="0"/>
+            <Setter Property="Maximum" Value="1"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="IsMoveToPointEnabled" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Background="Transparent" Height="20" VerticalAlignment="Center">
+                            <Border Height="4" CornerRadius="2" Background="#2BFFFFFF" VerticalAlignment="Center"/>
+                            <Track x:Name="PART_Track" Height="20" VerticalAlignment="Center">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="Slider.DecreaseLarge" IsTabStop="False" VerticalAlignment="Stretch">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Grid Background="Transparent">
+                                                    <Border Height="4" CornerRadius="2" Background="#FFFB7299" VerticalAlignment="Center"/>
+                                                </Grid>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="Slider.IncreaseLarge" IsTabStop="False" VerticalAlignment="Stretch">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Grid Background="Transparent"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="14" Height="14" VerticalAlignment="Center">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Ellipse Fill="#FFFFFFFF" Stroke="#33000000" StrokeThickness="1"/>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="8">
+        <Border Background="#F20C0C0E"
+                BorderThickness="0"
+                CornerRadius="14"
+                Padding="14">
+
+            <StackPanel>
+                <!-- 1. Account header -->
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Ellipse Width="28" Height="28" Margin="0,0,9,0">
+                        <Ellipse.Fill>
+                            <ImageBrush x:Name="PopupAvatarBrush" Stretch="UniformToFill"/>
+                        </Ellipse.Fill>
+                    </Ellipse>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="AccountNameText"
+                                   Text="未登录"
+                                   Foreground="#F5FFFFFF"
+                                   FontFamily="Microsoft YaHei UI"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="AccountSubText"
+                                   Text="可直接播公开收藏夹，或扫码同步账号"
+                                   Foreground="#88FFFFFF"
+                                   FontFamily="Microsoft YaHei UI"
+                                   FontSize="10.5"
+                                   TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+
+                    <Button x:Name="LoginLogoutButton"
+                            Grid.Column="2"
+                            Content="扫码登录"
+                            Style="{StaticResource AccentBtn}"
+                            VerticalAlignment="Center"
+                            Click="LoginLogoutButton_Click"/>
+                </Grid>
+
+                <!-- 1b. Collapsible QR code login panel -->
+                <Border x:Name="QrPanel"
+                        Visibility="Collapsed"
+                        Background="#18FFFFFF"
+                        CornerRadius="12"
+                        Padding="12"
+                        Margin="0,0,0,10">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Background="White"
+                                CornerRadius="8"
+                                Padding="8"
+                                Width="148"
+                                Height="148"
+                                HorizontalAlignment="Center">
+                            <Image x:Name="QrImage" Stretch="Uniform"/>
+                        </Border>
+                        <TextBlock x:Name="QrStatusText"
+                                   Text="正在获取二维码..."
+                                   Foreground="#E8FFFFFF"
+                                   FontFamily="Microsoft YaHei UI"
+                                   FontSize="12"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,8,0,6"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Button Content="刷新二维码"
+                                    Style="{StaticResource SmallActionBtn}"
+                                    Margin="0,0,8,0"
+                                    Click="RefreshQrButton_Click"/>
+                            <Button Content="取消"
+                                    Style="{StaticResource SmallActionBtn}"
+                                    Click="CancelQrButton_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 2. Direct Fav Link / ID Input (works without login!) -->
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="6"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Background="#18FFFFFF"
+                            BorderBrush="#24FFFFFF"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="8,5">
+                        <Grid>
+                            <TextBlock x:Name="FavInputHint"
+                                       Text="粘贴收藏夹 / 合集 / BV链接，回车即听"
+                                       Foreground="#66FFFFFF"
+                                       FontFamily="Microsoft YaHei UI"
+                                       FontSize="12"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False"/>
+                            <TextBox x:Name="FavInputBox"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Foreground="#F5FFFFFF"
+                                     CaretBrush="#FFFB7299"
+                                     FontFamily="Microsoft YaHei UI"
+                                     FontSize="12"
+                                     VerticalAlignment="Center"
+                                     TextChanged="FavInputBox_TextChanged"
+                                     KeyDown="FavInputBox_KeyDown"/>
+                        </Grid>
+                    </Border>
+
+                    <Button Grid.Column="2"
+                            Content="加载"
+                            Style="{StaticResource SmallActionBtn}"
+                            Padding="12,5"
+                            Click="LoadFavInputButton_Click"/>
+                </Grid>
+
+                <!-- 3. User Fav Folders (shown when logged in) -->
+                <StackPanel x:Name="FolderSection" Visibility="Collapsed" Margin="0,0,0,10">
+                    <Grid Margin="0,0,0,4">
+                        <TextBlock Text="我的收藏夹与合集"
+                                   Foreground="#99FFFFFF"
+                                   FontFamily="Microsoft YaHei UI"
+                                   FontSize="11.5"
+                                   VerticalAlignment="Center"/>
+                        <Button Content="刷新"
+                                HorizontalAlignment="Right"
+                                Style="{StaticResource SmallActionBtn}"
+                                FontSize="11"
+                                Padding="8,2"
+                                Click="RefreshFoldersButton_Click"/>
+                    </Grid>
+                    <ListBox x:Name="FolderListBox"
+                             MaxHeight="92"
+                             Background="#12FFFFFF"
+                             BorderThickness="0"
+                             Padding="3"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ItemContainerStyle="{StaticResource DarkListItem}"
+                             SelectionChanged="FolderListBox_SelectionChanged">
+                        <ListBox.Template>
+                            <ControlTemplate TargetType="ListBox">
+                                <Border Background="{TemplateBinding Background}" CornerRadius="10" Padding="3">
+                                    <ScrollViewer Focusable="False">
+                                        <ItemsPresenter/>
+                                    </ScrollViewer>
+                                </Border>
+                            </ControlTemplate>
+                        </ListBox.Template>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Title}"
+                                               TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding DisplayCount}"
+                                               Foreground="#77FFFFFF"
+                                               FontSize="11"
+                                               Margin="8,0,0,0"
+                                               VerticalAlignment="Center"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+
+                <!-- 4. Track list in current folder -->
+                <Grid Margin="0,0,0,4">
+                    <TextBlock x:Name="TracksHeaderText"
+                               Text="播放列表"
+                               Foreground="#99FFFFFF"
+                               FontFamily="Microsoft YaHei UI"
+                               FontSize="11.5"
+                               TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="TrackCountText"
+                               Text=""
+                               HorizontalAlignment="Right"
+                               Foreground="#77FFFFFF"
+                               FontFamily="Microsoft YaHei UI"
+                               FontSize="11"/>
+                </Grid>
+
+                <ListBox x:Name="TrackListBox"
+                         Height="144"
+                         Background="#12FFFFFF"
+                         BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ItemContainerStyle="{StaticResource DarkListItem}"
+                         MouseDoubleClick="TrackListBox_Click"
+                         PreviewMouseLeftButtonUp="TrackListBox_Click">
+                    <ListBox.Template>
+                        <ControlTemplate TargetType="ListBox">
+                            <Border Background="{TemplateBinding Background}" CornerRadius="10" Padding="3">
+                                <ScrollViewer Focusable="False">
+                                    <ItemsPresenter/>
+                                </ScrollViewer>
+                            </Border>
+                        </ControlTemplate>
+                    </ListBox.Template>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}"
+                                               TextTrimming="CharacterEllipsis"
+                                               FontSize="12.2"/>
+                                    <TextBlock Text="{Binding Author}"
+                                               Foreground="#70FFFFFF"
+                                               FontSize="10.5"
+                                               TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding DurationText}"
+                                           Foreground="#66FFFFFF"
+                                           FontSize="11"
+                                           Margin="8,0,0,0"
+                                           VerticalAlignment="Center"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <!-- Status / error hint -->
+                <TextBlock x:Name="PopupNoticeText"
+                           Visibility="Collapsed"
+                           Foreground="#FFFB7299"
+                           FontFamily="Microsoft YaHei UI"
+                           FontSize="11.5"
+                           TextWrapping="Wrap"
+                           Margin="2,6,2,0"/>
+
+                <!-- 5. Dedicated Volume, Opacity & Size Controls -->
+                <Border Height="1" Background="#1AFFFFFF" Margin="0,10,0,8"/>
+
+                <!-- Volume row -->
+                <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="52"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="38"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="音量"
+                               Foreground="#B0FFFFFF"
+                               FontFamily="Microsoft YaHei UI"
+                               FontSize="12"
+                               VerticalAlignment="Center"/>
+                    <Slider x:Name="VolumeSlider"
+                            Grid.Column="1"
+                            Minimum="0"
+                            Maximum="1"
+                            SmallChange="0.05"
+                            LargeChange="0.1"
+                            Style="{StaticResource DarkSlider}"
+                            ValueChanged="VolumeSlider_ValueChanged"/>
+                    <TextBlock x:Name="VolumeValueText"
+                               Grid.Column="2"
+                               Text="65%"
+                               Foreground="#CCFFFFFF"
+                               FontFamily="Microsoft YaHei UI"
+                               FontSize="11.5"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center"/>
+                </Grid>
+
+                <!-- Background opacity row (50% - 100%) -->
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="52"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="38"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="不透明"
+                               Foreground="#B0FFFFFF"
+                               FontFamily="Microsoft YaHei UI"
+                               FontSize="12"
+                               VerticalAlignment="Center"/>
+                    <Slider x:Name="OpacitySlider"
+                            Grid.Column="1"
+                            Minimum="0.5"
+                            Maximum="1.0"
+                            SmallChange="0.05"
+                            LargeChange="0.1"
+                            Style="{StaticResource DarkSlider}"
+                            ValueChanged="OpacitySlider_ValueChanged"/>
+                    <TextBlock x:Name="OpacityValueText"
+                               Grid.Column="2"
+                               Text="85%"
+                               Foreground="#CCFFFFFF"
+                               FontFamily="Microsoft YaHei UI"
+                               FontSize="11.5"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center"/>
+                </Grid>
+
+                <!-- Size tier + Play mode + Topmost + Exit row -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- 3-tier pill size selector -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="尺寸"
+                                   Foreground="#B0FFFFFF"
+                                   FontFamily="Microsoft YaHei UI"
+                                   FontSize="12"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,6,0"/>
+                        <Button x:Name="SizeSmallBtn" Content="小" Style="{StaticResource SmallActionBtn}" Padding="8,3" Margin="0,0,3,0" Click="SizeSmallBtn_Click"/>
+                        <Button x:Name="SizeMediumBtn" Content="中" Style="{StaticResource SmallActionBtn}" Padding="8,3" Margin="0,0,3,0" Click="SizeMediumBtn_Click"/>
+                        <Button x:Name="SizeLargeBtn" Content="大" Style="{StaticResource SmallActionBtn}" Padding="8,3" Click="SizeLargeBtn_Click"/>
+                    </StackPanel>
+
+                    <!-- Right quick actions -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal">
+                        <Button x:Name="ModeButton"
+                                Content="顺序"
+                                Style="{StaticResource SmallActionBtn}"
+                                Padding="8,3"
+                                Margin="0,0,4,0"
+                                ToolTip="切换播放模式（顺序 / 随机 / 单曲循环）"
+                                Click="ModeButton_Click"/>
+                        <Button x:Name="TopmostButton"
+                                Content="置顶"
+                                Style="{StaticResource SmallActionBtn}"
+                                Padding="8,3"
+                                Margin="0,0,4,0"
+                                Click="TopmostButton_Click"/>
+                        <Button Content="退出"
+                                Style="{StaticResource SmallActionBtn}"
+                                Padding="8,3"
+                                Click="ExitButton_Click"/>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
