@@ -97,6 +97,15 @@ public class TrackItem
     public string Author { get; set; } = "";
     public string CoverUrl { get; set; } = "";
     public int DurationSeconds { get; set; }
+    public long PlayCount { get; set; }
+    public string TypeName { get; set; } = "";
+
+    public string PlayCountText => PlayCount switch
+    {
+        <= 0 => "",
+        >= 10000 => $"{PlayCount / 10000.0:0.0}万",
+        _ => PlayCount.ToString()
+    };
 
     public string DurationText
     {

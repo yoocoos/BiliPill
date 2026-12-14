@@ -173,6 +173,13 @@ def dispatch_tool_call(
     args = json.loads(arguments) if isinstance(arguments, str) else (arguments or {})
     client = BiliPillClient(base_url=base_url, exe_path=exe_path)
 
+    if tool_name == "bilipill_search":
+        return client.search(
+            query=args.get("query", ""),
+            limit=int(args.get("limit", 6)),
+            music_only=bool(args.get("musicOnly", False)),
+        )
+
     if tool_name == "bilipill_search_and_play":
         return client.search_and_play(
             query=args.get("query", ""),

@@ -185,20 +185,26 @@ public class LocalControlApi : IDisposable
                     if (string.IsNullOrWhiteSpace(query))
                         return (400, new { ok = false, message = "缺少参数 query（歌名或关键词）" });
 
-                    var lim = Math.Clamp(req.GetInt("limit") ?? 5, 1, 20);
+                    var lim = Math.Clamp(req.GetInt("limit") ?? 8, 1, 20);
                     var musicOnly = req.GetBool("musicOnly") ?? false;
-                    var results = await _api.SearchVideosAsync(query, lim, musicOnly, ct);
+                    var smartRank = req.GetBool("smartRank") ?? true;
+                    var results = await _api.SearchVideosAsync(query, lim, musicOnly, smartRank, ct);
                     return (200, new
                     {
                         ok = true,
                         query,
+                        smartRanked = smartRank,
                         data = results.Select((t, i) => new
                         {
                             index = i,
                             bvid = t.Bvid,
                             title = t.Title,
                             author = t.Author,
-                            duration = t.DurationText
+                            category = t.TypeName,
+                            duration = t.DurationText,
+                            durationSeconds = t.DurationSeconds,
+                            playCount = t.PlayCount,
+                            playCountText = t.PlayCountText
                         }).ToList()
                     });
                 }
@@ -213,7 +219,7 @@ public class LocalControlApi : IDisposable
                     var pickIndex = Math.Max(0, req.GetInt("pickIndex") ?? 0);
                     var musicOnly = req.GetBool("musicOnly") ?? false;
 
-                    var results = await _api.SearchVideosAsync(query, lim, musicOnly, ct);
+                    var results = await _api.SearchVideosAsync(query, lim, musicOnly, smartRank: true, ct: ct);
                     if (results.Count == 0)
                         return (404, new { ok = false, message = $"未在 B 站搜索到与“{query}”相关的歌曲" });
 
@@ -286,7 +292,7 @@ public class LocalControlApi : IDisposable
                         }
 
                         // Not in current playlist -> fall back to Bilibili search!
-                        var results = await _api.SearchVideosAsync(keyword, 10, false, ct);
+                        var results = await _api.SearchVideosAsync(keyword, 10, false, smartRank: true, ct: ct);
                         if (results.Count == 0)
                             return (404, new { ok = false, message = $"未找到与“{keyword}”相关的歌曲" });
 
@@ -430,14 +436,34 @@ public class LocalControlApi : IDisposable
                 type = "function",
                 function = new
                 {
-                    name = "bilipill_search_and_play",
-                    description = "在 B 站搜索歌曲或纯音乐并立即用 BiliPill 播放。当用户让你点歌、放某首歌、放某种氛围音乐时调用此工具。",
+                    name = "bilipill_search",
+                    description = "在 B 站搜索歌曲候选列表（已按音乐相关性智能重排，返回标题、UP主、分区、时长、播放量与 bvid）。点歌时建议优先调用本工具查看前几条候选，自行辨别过滤掉解说/拆解/教学/鬼畜/剪辑等非纯听歌视频，挑选最准确的原曲/纯音乐/歌单后，再把 bvid 传给 bilipill_play_url 播放。",
                     parameters = new
                     {
                         type = "object",
                         properties = new Dictionary<string, object>
                         {
                             ["query"] = new { type = "string", description = "歌名、歌手或风格关键词，例如 '晴天 周杰伦' 或 '缘之空 纯音乐'" },
+                            ["limit"] = new { type = "integer", description = "返回候选数量 (1-15)，默认 6" },
+                            ["musicOnly"] = new { type = "boolean", description = "是否仅限 B 站音乐区，默认 false（游戏/动漫 OST 建议 false，流行歌可 true）" }
+                        },
+                        required = new[] { "query" }
+                    }
+                }
+            },
+            new
+            {
+                type = "function",
+                function = new
+                {
+                    name = "bilipill_search_and_play",
+                    description = "一键在 B 站搜索并立即播放智能重排后的第 1 首结果（已内置音乐分区加权与解说/鬼畜降权）。适合极速点歌；若对版本精准度要求高，请优先使用 bilipill_search + bilipill_play_url。",
+                    parameters = new
+                    {
+                        type = "object",
+                        properties = new Dictionary<string, object>
+                        {
+                            ["query"] = new { type = "string", description = "歌名、歌手或风格关键词" },
                             ["musicOnly"] = new { type = "boolean", description = "是否仅限 B 站音乐区，默认 false" }
                         },
                         required = new[] { "query" }

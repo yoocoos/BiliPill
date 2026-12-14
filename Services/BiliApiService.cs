@@ -861,13 +861,38 @@ public class BiliApiService : IDisposable
         }
     }
 
+    private static readonly string[] MusicCategoryKeywords =
+    [
+        "音乐", "翻唱", "演奏", "MV", "VOCALOID", "电音", "音乐现场", "音频", "乐评盘点"
+    ];
+
+    private static readonly string[] PositiveMusicKeywords =
+    [
+        "纯音乐", "原曲", "原版", "无损", "hi-res", "hires", "flac", "ost", "bgm",
+        "官方", "mv", "钢琴", "完整版", "歌词", "live", "主题曲", "片尾曲", "片头曲", "插曲", "伴奏"
+    ];
+
+    private static readonly string[] NonMusicPenaltyKeywords =
+    [
+        "解说", "拆解", "乐评", "reaction", "反应", "盘点", "教学", "教程", "鬼畜", "恶搞",
+        "整活", "过审", "无码", "杂谈", "评测", "开箱", "吐槽", "科普", "配音", "广告", "切片", "科普"
+    ];
+
+    private static readonly string[] LongPlaylistIntentKeywords =
+    [
+        "歌单", "合集", "循环", "小时", "作业用", "学习", "助眠", "放松", "背景音", "bgm合集"
+    ];
+
     public async Task<List<TrackItem>> SearchVideosAsync(
-        string keyword, int limit = 10, bool musicOnly = false, CancellationToken ct = default)
+        string keyword, int limit = 10, bool musicOnly = false, bool smartRank = true, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(keyword))
             return [];
 
         limit = Math.Clamp(limit, 1, 20);
+        int fetchSize = smartRank ? Math.Max(limit, 15) : limit;
+        fetchSize = Math.Clamp(fetchSize, 1, 20);
+
         await EnsureWbiKeyAsync(ct);
 
         var param = new Dictionary<string, string>
@@ -875,21 +900,20 @@ public class BiliApiService : IDisposable
             ["search_type"] = "video",
             ["keyword"] = keyword.Trim(),
             ["page"] = "1",
-            ["page_size"] = limit.ToString()
+            ["page_size"] = fetchSize.ToString()
         };
         if (musicOnly)
             param["tids"] = "3";
 
+        List<TrackItem>? parsed = null;
         JsonDocument? doc = null;
         try
         {
             var url = !string.IsNullOrEmpty(_wbiMixinKey)
                 ? $"https://api.bilibili.com/x/web-interface/wbi/search/type?{SignWbiQuery(param)}"
-                : $"https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword={Uri.EscapeDataString(keyword.Trim())}&page=1&page_size={limit}{(musicOnly ? "&tids=3" : "")}";
+                : $"https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword={Uri.EscapeDataString(keyword.Trim())}&page=1&page_size={fetchSize}{(musicOnly ? "&tids=3" : "")}";
             doc = await GetJsonAsync(url, ct);
-            var list = ParseSearchResults(doc.RootElement, limit);
-            if (list.Count > 0)
-                return list;
+            parsed = ParseSearchResults(doc.RootElement, fetchSize);
         }
         catch { }
         finally
@@ -897,10 +921,88 @@ public class BiliApiService : IDisposable
             doc?.Dispose();
         }
 
-        using var fallbackDoc = await GetJsonAsync(
-            $"https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword={Uri.EscapeDataString(keyword.Trim())}&page=1&page_size={limit}{(musicOnly ? "&tids=3" : "")}",
-            ct);
-        return ParseSearchResults(fallbackDoc.RootElement, limit);
+        if (parsed == null || parsed.Count == 0)
+        {
+            using var fallbackDoc = await GetJsonAsync(
+                $"https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword={Uri.EscapeDataString(keyword.Trim())}&page=1&page_size={fetchSize}{(musicOnly ? "&tids=3" : "")}",
+                ct);
+            parsed = ParseSearchResults(fallbackDoc.RootElement, fetchSize);
+        }
+
+        if (!smartRank || parsed.Count <= 1)
+            return parsed.Take(limit).ToList();
+
+        return RankTracksForMusic(parsed, keyword).Take(limit).ToList();
+    }
+
+    private static List<TrackItem> RankTracksForMusic(List<TrackItem> tracks, string query)
+    {
+        var qLower = query.ToLowerInvariant();
+        bool wantsLong = LongPlaylistIntentKeywords.Any(k => qLower.Contains(k, StringComparison.OrdinalIgnoreCase));
+
+        return tracks
+            .Select((track, originalIndex) => (track, score: ScoreTrackForMusic(track, qLower, wantsLong, originalIndex)))
+            .OrderByDescending(x => x.score)
+            .Select(x => x.track)
+            .ToList();
+    }
+
+    private static double ScoreTrackForMusic(TrackItem track, string queryLower, bool wantsLong, int originalIndex)
+    {
+        double score = Math.Max(0, 12.0 - originalIndex * 0.8); // Mild preference for Bilibili's relevance order
+        var titleLower = track.Title.ToLowerInvariant();
+        var typeName = track.TypeName ?? "";
+
+        // 1. Music category boost (exclude "乐评盘点" which is talk/commentary)
+        if (!string.IsNullOrEmpty(typeName))
+        {
+            if (typeName.Contains("乐评") || typeName.Contains("鬼畜") || typeName.Contains("搞笑"))
+                score -= 35;
+            else if (MusicCategoryKeywords.Any(k => typeName.Contains(k, StringComparison.OrdinalIgnoreCase)))
+                score += 28;
+        }
+
+        // 2. Positive music title keywords
+        int posHits = 0;
+        foreach (var kw in PositiveMusicKeywords)
+        {
+            if (titleLower.Contains(kw))
+            {
+                posHits++;
+                if (posHits >= 3) break;
+            }
+        }
+        score += posHits * 10;
+
+        // 3. Strong penalty for commentary / tutorial / parody / non-listening videos
+        //    (unless the user explicitly searched for that word)
+        foreach (var bad in NonMusicPenaltyKeywords)
+        {
+            if (titleLower.Contains(bad) && !queryLower.Contains(bad))
+                score -= 48;
+        }
+
+        // 4. Duration heuristics
+        if (track.DurationSeconds > 0)
+        {
+            if (wantsLong)
+            {
+                if (track.DurationSeconds >= 600) score += 16;
+                else if (track.DurationSeconds < 120) score -= 10;
+            }
+            else
+            {
+                if (track.DurationSeconds is >= 90 and <= 480) score += 14;
+                else if (track.DurationSeconds < 45) score -= 24;
+                else if (track.DurationSeconds > 1800) score -= 8;
+            }
+        }
+
+        // 5. Popularity log boost (favors canonical uploads over tiny reuploads)
+        if (track.PlayCount > 0)
+            score += Math.Log10(track.PlayCount + 1) * 3.5;
+
+        return score;
     }
 
     private static List<TrackItem> ParseSearchResults(JsonElement root, int limit)
@@ -924,6 +1026,16 @@ public class BiliApiService : IDisposable
             var author = item.TryGetProperty("author", out var au) ? au.GetString() ?? "" : "";
             var pic = NormalizeImageUrl(item.TryGetProperty("pic", out var p) ? p.GetString() ?? "" : "");
             var aid = item.TryGetProperty("aid", out var a) && a.ValueKind == JsonValueKind.Number ? a.GetInt64() : 0;
+            var typeName = item.TryGetProperty("typename", out var tn) ? tn.GetString() ?? "" : "";
+
+            long playCount = 0;
+            if (item.TryGetProperty("play", out var playProp))
+            {
+                if (playProp.ValueKind == JsonValueKind.Number)
+                    playCount = playProp.GetInt64();
+                else if (playProp.ValueKind == JsonValueKind.String)
+                    long.TryParse(playProp.GetString(), out playCount);
+            }
 
             int durationSeconds = 0;
             if (item.TryGetProperty("duration", out var durProp))
@@ -942,7 +1054,9 @@ public class BiliApiService : IDisposable
                 Title = string.IsNullOrWhiteSpace(cleanTitle) ? bvid : cleanTitle,
                 Author = author,
                 CoverUrl = pic,
-                DurationSeconds = durationSeconds
+                DurationSeconds = durationSeconds,
+                PlayCount = playCount,
+                TypeName = typeName
             });
         }
 

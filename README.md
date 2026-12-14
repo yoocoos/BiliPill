@@ -99,7 +99,11 @@ BiliPill 启动后会自动在 **仅限本机** 的 `http://127.0.0.1:22333` 开
 
 ### 方式 A：直接调用本地 HTTP API（适合任意语言 / 前端桌宠 / Function Calling）
 ```bash
-# 搜索并点歌（最常用！）
+# 推荐 AI 精准选歌流程：先搜候选（返回标题/UP/分区/时长/播放量，且已智能音乐重排）再播选中的 BV
+curl "http://127.0.0.1:22333/api/search?query=缘之空%20纯音乐&limit=6"
+curl -X POST http://127.0.0.1:22333/api/play -H "Content-Type: application/json" -d "{\"bvid\":\"BV1Pi4y187i7\"}"
+
+# 或直接一键智能搜索并点歌（内置音乐分区加权 + 自动降权解说/拆解/鬼畜/教学视频）
 curl -X POST http://127.0.0.1:22333/api/search-play -H "Content-Type: application/json" -d "{\"query\":\"缘之空 纯音乐\"}"
 
 # 查看当前正在听什么

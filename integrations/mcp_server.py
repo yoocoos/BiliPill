@@ -27,8 +27,21 @@ BASE_URL = os.environ.get("BILIPILL_URL", "http://127.0.0.1:22333")
 
 MCP_TOOLS = [
     {
+        "name": "bilipill_search",
+        "description": "在 B 站搜索歌曲候选列表（已按音乐相关性智能重排，返回标题、UP主、分区、时长、播放量与 bvid）。点歌时优先调用本工具看候选，辨别过滤掉解说/拆解/教学/鬼畜后，再把最合适的 bvid 传给 bilipill_play_url 播放。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "歌名、歌手或风格关键词"},
+                "limit": {"type": "integer", "description": "返回候选数量 (1-15)，默认 6"},
+                "musicOnly": {"type": "boolean", "description": "是否仅限 B 站音乐区，默认 false"},
+            },
+            "required": ["query"],
+        },
+    },
+    {
         "name": "bilipill_search_and_play",
-        "description": "在 B 站搜索歌曲或纯音乐并立即用 BiliPill 播放。适合用户点歌或按情绪/风格放歌。",
+        "description": "一键搜索并立即播放智能重排后的第 1 首结果（已内置音乐分区加权与解说/鬼畜降权）。追求精准选歌请优先用 bilipill_search + bilipill_play_url。",
         "inputSchema": {
             "type": "object",
             "properties": {
