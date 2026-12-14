@@ -96,13 +96,13 @@ public partial class App : System.Windows.Application
             {
                 resp = await PostJsonAsync(http, $"{baseUrl}/api/mode", new { mode = arg });
             }
-            else if (action is "pause" or "resume" or "toggle" or "next" or "prev")
+            else if (action is "pause" or "resume" or "toggle" or "next" or "prev" or "show" or "hide" or "minimize" or "quit" or "exit")
             {
                 resp = await PostJsonAsync(http, $"{baseUrl}/api/{action}", new { });
             }
             else
             {
-                Console.WriteLine("{\"ok\":false,\"message\":\"未知命令。支持: status, folders, tracks, search, search-play, play, folder, pause, resume, toggle, next, prev, volume, mode\"}");
+                Console.WriteLine("{\"ok\":false,\"message\":\"未知命令。支持: status, folders, tracks, search, search-play, play, folder, pause, resume, toggle, next, prev, volume, mode, show, hide, quit\"}");
                 return 2;
             }
 

@@ -112,10 +112,13 @@ curl http://127.0.0.1:22333/api/status
 # 切到我的“音乐”收藏夹
 curl -X POST http://127.0.0.1:22333/api/folder -H "Content-Type: application/json" -d "{\"name\":\"音乐\"}"
 
-# 下一首 / 暂停 / 调音量
+# 下一首 / 暂停 / 调音量 / 隐藏药丸 / 显示药丸 / 关闭软件
 curl -X POST http://127.0.0.1:22333/api/next
 curl -X POST http://127.0.0.1:22333/api/pause
 curl -X POST http://127.0.0.1:22333/api/volume -H "Content-Type: application/json" -d "{\"percent\":40}"
+curl -X POST http://127.0.0.1:22333/api/hide
+curl -X POST http://127.0.0.1:22333/api/show
+curl -X POST http://127.0.0.1:22333/api/quit
 
 # 获取标准 OpenAI Function Calling Tools JSON Schema
 curl http://127.0.0.1:22333/api/schema
@@ -144,6 +147,9 @@ BiliPill.exe --cmd search-play "晴天 周杰伦"
 BiliPill.exe --cmd folder "音乐"
 BiliPill.exe --cmd next
 BiliPill.exe --cmd volume 50
+BiliPill.exe --cmd hide
+BiliPill.exe --cmd show
+BiliPill.exe --cmd quit
 BiliPill.exe --cmd status
 ```
 

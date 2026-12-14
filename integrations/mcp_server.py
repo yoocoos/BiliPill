@@ -53,13 +53,13 @@ MCP_TOOLS = [
     },
     {
         "name": "bilipill_control",
-        "description": "控制 BiliPill 音乐播放：查看状态(status)、暂停(pause)、继续(resume)、切换(toggle)、下一首(next)、上一首(prev)、音量(volume)、模式(mode)。",
+        "description": "控制 BiliPill 音乐播放与窗口状态：状态(status)、暂停(pause)、继续(resume)、切换(toggle)、下一首(next)、上一首(prev)、音量(volume)、模式(mode)、隐藏药丸到托盘(hide)、显示药丸(show)、关闭软件(quit)。",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "action": {
                     "type": "string",
-                    "enum": ["status", "pause", "resume", "toggle", "next", "prev", "volume", "mode"],
+                    "enum": ["status", "pause", "resume", "toggle", "next", "prev", "volume", "mode", "hide", "show", "quit"],
                 },
                 "percent": {"type": "integer", "description": "音量百分比 0-100（action=volume 时使用）"},
                 "delta": {"type": "integer", "description": "音量相对增减如 10 或 -10（action=volume 时使用）"},

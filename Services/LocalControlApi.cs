@@ -141,6 +141,7 @@ public class LocalControlApi : IDisposable
                         "POST /api/pause | /api/resume | /api/toggle | /api/next | /api/prev",
                         "POST /api/volume       {volume? | percent? | delta?}",
                         "POST /api/mode         {mode: sequential|shuffle|repeat_one}",
+                        "POST /api/show | /api/hide | /api/quit",
                         "GET  /api/schema"
                     }
                 });
@@ -421,6 +422,26 @@ public class LocalControlApi : IDisposable
                     return (200, new { ok = true, mode = mode.Value.ToString().ToLowerInvariant() });
                 }
 
+            case "/api/show":
+                await _controller.Dispatcher.InvokeAsync(() => _controller.ShowPill());
+                return (200, new { ok = true, isVisible = true, message = "已显示悬浮药丸" });
+
+            case "/api/hide":
+            case "/api/minimize":
+                await _controller.Dispatcher.InvokeAsync(() => _controller.HidePill());
+                return (200, new { ok = true, isVisible = false, message = "已隐藏药丸到托盘（音乐继续后台播放）" });
+
+            case "/api/quit":
+            case "/api/exit":
+            case "/api/close":
+                // Respond 200 OK first, then gracefully exit so caller receives clean confirmation
+                _ = Task.Run(async () =>
+                {
+                    await Task.Delay(120);
+                    _ = _controller.Dispatcher.BeginInvoke(() => _controller.ExitApplication());
+                });
+                return (200, new { ok = true, message = "正在关闭 BiliPill" });
+
             default:
                 return (404, new { ok = false, message = $"未知接口路径：{req.Path}" });
         }
@@ -476,7 +497,7 @@ public class LocalControlApi : IDisposable
                 function = new
                 {
                     name = "bilipill_control",
-                    description = "控制 BiliPill 音乐播放：暂停、继续、下一首、上一首、调节音量、切换播放模式或查看当前正在播放的歌曲。",
+                    description = "控制 BiliPill 音乐播放与窗口状态：暂停、继续、下一首、上一首、调节音量、切换播放模式、查询状态、隐藏药丸到托盘(hide)、显示药丸(show)或关闭软件(quit)。",
                     parameters = new
                     {
                         type = "object",
@@ -485,7 +506,7 @@ public class LocalControlApi : IDisposable
                             ["action"] = new
                             {
                                 type = "string",
-                                @enum = new[] { "status", "pause", "resume", "toggle", "next", "prev", "volume", "mode" },
+                                @enum = new[] { "status", "pause", "resume", "toggle", "next", "prev", "volume", "mode", "hide", "show", "quit" },
                                 description = "要执行的操作"
                             },
                             ["percent"] = new { type = "integer", description = "当 action 为 volume 时指定的音量百分比 (0-100)" },

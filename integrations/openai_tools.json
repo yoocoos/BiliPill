@@ -49,13 +49,13 @@
     "type": "function",
     "function": {
       "name": "bilipill_control",
-      "description": "控制 BiliPill 音乐播放：暂停、继续、切下一首、上一首、调节音量、切换播放模式或查询当前播放状态。",
+      "description": "控制 BiliPill 音乐播放与窗口状态：暂停(pause)、继续(resume)、切换(toggle)、下一首(next)、上一首(prev)、调节音量(volume)、切换模式(mode)、查询状态(status)、隐藏药丸到托盘(hide)、显示药丸(show)、关闭软件(quit)。",
       "parameters": {
         "type": "object",
         "properties": {
           "action": {
             "type": "string",
-            "enum": ["status", "pause", "resume", "toggle", "next", "prev", "volume", "mode"],
+            "enum": ["status", "pause", "resume", "toggle", "next", "prev", "volume", "mode", "hide", "show", "quit"],
             "description": "要执行的操作"
           },
           "percent": {

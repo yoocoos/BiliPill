@@ -50,8 +50,17 @@ class BiliPillClient:
             return False
 
         try:
-            creationflags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
-            subprocess.Popen([str(exe)], cwd=str(exe.parent), creationflags=creationflags)
+            creationflags = (
+                getattr(subprocess, "DETACHED_PROCESS", 0)
+                | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            )
+            subprocess.Popen(
+                [str(exe)],
+                cwd=str(exe.parent),
+                creationflags=creationflags,
+                close_fds=True,
+            )
         except Exception:
             return False
 
@@ -78,7 +87,13 @@ class BiliPillClient:
         with urllib.request.urlopen(req, timeout=self.timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
 
-    def _request(self, method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    def _request(
+        self,
+        method: str,
+        path: str,
+        body: dict[str, Any] | None = None,
+        allow_auto_launch: bool = True,
+    ) -> dict[str, Any]:
         try:
             return self._send(method, path, body)
         except urllib.error.HTTPError as e:
@@ -88,7 +103,7 @@ class BiliPillClient:
             except Exception:
                 return {"ok": False, "message": f"HTTP {e.code}: {raw}"}
         except Exception as e:
-            if self.auto_launch and self.ensure_running():
+            if allow_auto_launch and self.auto_launch and self.ensure_running():
                 try:
                     return self._send(method, path, body)
                 except urllib.error.HTTPError as retry_http:
@@ -168,6 +183,19 @@ class BiliPillClient:
     def set_mode(self, mode: str) -> dict[str, Any]:
         return self._request("POST", "/api/mode", {"mode": mode})
 
+    def show_pill(self) -> dict[str, Any]:
+        return self._request("POST", "/api/show", {})
+
+    def hide_pill(self) -> dict[str, Any]:
+        if not self.is_alive():
+            return {"ok": True, "message": "BiliPill 未运行"}
+        return self._request("POST", "/api/hide", {}, allow_auto_launch=False)
+
+    def quit_app(self) -> dict[str, Any]:
+        if not self.is_alive():
+            return {"ok": True, "message": "BiliPill 未运行，无需关闭"}
+        return self._request("POST", "/api/quit", {}, allow_auto_launch=False)
+
 
 def dispatch_tool_call(
     tool_name: str,
@@ -210,6 +238,12 @@ def dispatch_tool_call(
             return client.set_volume(percent=args.get("percent"), delta=args.get("delta"))
         if action == "mode":
             return client.set_mode(args.get("mode", "sequential"))
+        if action in ("hide", "minimize"):
+            return client.hide_pill()
+        if action == "show":
+            return client.show_pill()
+        if action in ("quit", "exit", "close"):
+            return client.quit_app()
         return {"ok": False, "message": f"未知 action: {action}"}
 
     if tool_name == "bilipill_switch_folder":

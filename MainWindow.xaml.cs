@@ -672,6 +672,7 @@ public partial class MainWindow : Window
             isPlaying = _audio.IsPlaying,
             isPaused = _audio.IsPaused,
             hasMedia = _audio.HasMedia,
+            isVisible = IsVisible,
             folderTitle = Config.CurrentFavTitle,
             trackIndex = CurrentTrackIndex,
             trackCount = Tracks.Count,
@@ -723,6 +724,26 @@ public partial class MainWindow : Window
     }
 
     public void SetPlayModePublic(PlayMode mode) => SetPlayMode(mode);
+
+    public void ShowPill()
+    {
+        if (!IsVisible)
+        {
+            Show();
+            RefreshMarqueeLayout();
+        }
+        Activate();
+    }
+
+    public void HidePill()
+    {
+        if (IsVisible)
+        {
+            _popup?.CloseSafely();
+            Hide();
+            _marqueeTimer.Stop();
+        }
+    }
 
     public void ExitApplication()
     {
