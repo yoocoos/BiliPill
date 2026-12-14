@@ -661,28 +661,48 @@ public class BiliApiService : IDisposable
         return new PlaylistLoadResult { Title = title, Tracks = tracks };
     }
 
+    private static string GetSafeString(JsonElement obj, string prop, string fallback = "")
+    {
+        if (obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(prop, out var el) && el.ValueKind == JsonValueKind.String)
+            return el.GetString() ?? fallback;
+        return fallback;
+    }
+
+    private static long GetSafeInt64(JsonElement obj, string prop, long fallback = 0)
+    {
+        if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty(prop, out var el)) return fallback;
+        if (el.ValueKind == JsonValueKind.Number && el.TryGetInt64(out var v)) return v;
+        if (el.ValueKind == JsonValueKind.String && long.TryParse(el.GetString(), out var vs)) return vs;
+        return fallback;
+    }
+
+    private static int GetSafeInt32(JsonElement obj, string prop, int fallback = 0)
+    {
+        if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty(prop, out var el)) return fallback;
+        if (el.ValueKind == JsonValueKind.Number && el.TryGetInt32(out var v)) return v;
+        if (el.ValueKind == JsonValueKind.String && int.TryParse(el.GetString(), out var vs)) return vs;
+        return fallback;
+    }
+
     private async Task<PlaylistLoadResult> LoadVideoOrMultiPAsync(string bvid, int? startPage, CancellationToken ct = default)
     {
         using var doc = await GetJsonAsync($"https://api.bilibili.com/x/web-interface/view?bvid={Uri.EscapeDataString(bvid)}", ct);
         var root = doc.RootElement;
-        var code = root.TryGetProperty("code", out var c) ? c.GetInt32() : -1;
+        var code = GetSafeInt32(root, "code", -1);
         if (code != 0)
         {
-            var msg = root.TryGetProperty("message", out var m) ? m.GetString() : "视频不存在或无法访问";
+            var msg = GetSafeString(root, "message", "视频不存在或无法访问");
             throw new InvalidOperationException($"获取视频失败：{msg} ({code})");
         }
 
         var data = root.GetProperty("data");
-        var videoTitle = data.TryGetProperty("title", out var t) ? t.GetString() ?? bvid : bvid;
-        var aid = data.TryGetProperty("aid", out var a) ? a.GetInt64() : 0;
-        var realBvid = data.TryGetProperty("bvid", out var bv) ? bv.GetString() ?? bvid : bvid;
-        var cover = NormalizeImageUrl(data.TryGetProperty("pic", out var p) ? p.GetString() ?? "" : "");
+        var videoTitle = GetSafeString(data, "title", bvid);
+        var aid = GetSafeInt64(data, "aid");
+        var realBvid = GetSafeString(data, "bvid", bvid);
+        var cover = NormalizeImageUrl(GetSafeString(data, "pic"));
         var author = "";
-        if (data.TryGetProperty("owner", out var owner) && owner.ValueKind == JsonValueKind.Object &&
-            owner.TryGetProperty("name", out var on))
-        {
-            author = on.GetString() ?? "";
-        }
+        if (data.TryGetProperty("owner", out var owner) && owner.ValueKind == JsonValueKind.Object)
+            author = GetSafeString(owner, "name");
 
         // Case 1: Multi-P video -> split every page into a playable track with its exact CID
         if (data.TryGetProperty("pages", out var pages) && pages.ValueKind == JsonValueKind.Array && pages.GetArrayLength() > 1)
@@ -690,10 +710,10 @@ public class BiliApiService : IDisposable
             var tracks = new List<TrackItem>();
             foreach (var pg in pages.EnumerateArray())
             {
-                var pNum = pg.TryGetProperty("page", out var pn) ? pn.GetInt32() : tracks.Count + 1;
-                var partName = pg.TryGetProperty("part", out var pt) ? pt.GetString() ?? "" : "";
-                var cid = pg.TryGetProperty("cid", out var cidProp) ? cidProp.GetInt64() : 0;
-                var dur = pg.TryGetProperty("duration", out var durProp) ? durProp.GetInt32() : 0;
+                var pNum = GetSafeInt32(pg, "page", tracks.Count + 1);
+                var partName = GetSafeString(pg, "part");
+                var cid = GetSafeInt64(pg, "cid");
+                var dur = GetSafeInt32(pg, "duration");
 
                 var label = string.IsNullOrWhiteSpace(partName) ? $"P{pNum} {videoTitle}" : $"P{pNum} {partName}";
                 tracks.Add(new TrackItem
@@ -721,37 +741,41 @@ public class BiliApiService : IDisposable
         if (data.TryGetProperty("ugc_season", out var season) && season.ValueKind == JsonValueKind.Object &&
             season.TryGetProperty("sections", out var sections) && sections.ValueKind == JsonValueKind.Array)
         {
-            var seasonTitle = season.TryGetProperty("title", out var st) && !string.IsNullOrWhiteSpace(st.GetString())
-                ? st.GetString()!
-                : videoTitle;
+            var seasonTitle = GetSafeString(season, "title");
+            if (string.IsNullOrWhiteSpace(seasonTitle)) seasonTitle = videoTitle;
+
             var tracks = new List<TrackItem>();
             foreach (var sec in sections.EnumerateArray())
             {
-                if (!sec.TryGetProperty("episodes", out var eps) || eps.ValueKind != JsonValueKind.Array)
+                if (sec.ValueKind != JsonValueKind.Object ||
+                    !sec.TryGetProperty("episodes", out var eps) || eps.ValueKind != JsonValueKind.Array)
                     continue;
                 foreach (var ep in eps.EnumerateArray())
                 {
-                    var epBvid = ep.TryGetProperty("bvid", out var eb) ? ep.GetString() ?? "" : "";
+                    if (ep.ValueKind != JsonValueKind.Object) continue;
+                    var epBvid = GetSafeString(ep, "bvid");
                     if (string.IsNullOrWhiteSpace(epBvid)) continue;
 
-                    var epAid = ep.TryGetProperty("aid", out var ea) ? ea.GetInt64() : 0;
-                    var epCid = ep.TryGetProperty("cid", out var ec) ? ec.GetInt64() : 0;
-                    var epTitle = ep.TryGetProperty("title", out var et) ? et.GetString() ?? "" : "";
+                    var epAid = GetSafeInt64(ep, "aid");
+                    var epCid = GetSafeInt64(ep, "cid");
+                    var epTitle = GetSafeString(ep, "title");
                     var epCover = cover;
                     var epAuthor = author;
                     var epDur = 0;
 
                     if (ep.TryGetProperty("arc", out var arc) && arc.ValueKind == JsonValueKind.Object)
                     {
-                        if (string.IsNullOrWhiteSpace(epTitle) && arc.TryGetProperty("title", out var at))
-                            epTitle = at.GetString() ?? "";
-                        if (arc.TryGetProperty("pic", out var ap) && !string.IsNullOrWhiteSpace(ap.GetString()))
-                            epCover = NormalizeImageUrl(ap.GetString()!);
-                        if (arc.TryGetProperty("duration", out var ad))
-                            epDur = ad.GetInt32();
-                        if (arc.TryGetProperty("author", out var aa) && aa.ValueKind == JsonValueKind.Object &&
-                            aa.TryGetProperty("name", out var aan) && !string.IsNullOrWhiteSpace(aan.GetString()))
-                            epAuthor = aan.GetString()!;
+                        if (string.IsNullOrWhiteSpace(epTitle))
+                            epTitle = GetSafeString(arc, "title");
+                        var arcPic = GetSafeString(arc, "pic");
+                        if (!string.IsNullOrWhiteSpace(arcPic))
+                            epCover = NormalizeImageUrl(arcPic);
+                        epDur = GetSafeInt32(arc, "duration");
+                        if (arc.TryGetProperty("author", out var aa) && aa.ValueKind == JsonValueKind.Object)
+                        {
+                            var aan = GetSafeString(aa, "name");
+                            if (!string.IsNullOrWhiteSpace(aan)) epAuthor = aan;
+                        }
                     }
 
                     tracks.Add(new TrackItem
@@ -759,7 +783,7 @@ public class BiliApiService : IDisposable
                         Bvid = epBvid,
                         Aid = epAid,
                         Cid = epCid,
-                        Title = epTitle,
+                        Title = string.IsNullOrWhiteSpace(epTitle) ? epBvid : epTitle,
                         Author = epAuthor,
                         CoverUrl = epCover,
                         DurationSeconds = epDur
@@ -780,8 +804,8 @@ public class BiliApiService : IDisposable
         }
 
         // Case 3: Plain single video
-        var singleCid = data.TryGetProperty("cid", out var scid) ? scid.GetInt64() : 0;
-        var singleDur = data.TryGetProperty("duration", out var sdur) ? sdur.GetInt32() : 0;
+        var singleCid = GetSafeInt64(data, "cid");
+        var singleDur = GetSafeInt32(data, "duration");
         return new PlaylistLoadResult
         {
             Title = "单曲",

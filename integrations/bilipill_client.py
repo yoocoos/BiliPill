@@ -91,6 +91,12 @@ class BiliPillClient:
             if self.auto_launch and self.ensure_running():
                 try:
                     return self._send(method, path, body)
+                except urllib.error.HTTPError as retry_http:
+                    raw = retry_http.read().decode("utf-8", errors="replace")
+                    try:
+                        return json.loads(raw)
+                    except Exception:
+                        return {"ok": False, "message": f"HTTP {retry_http.code}: {raw}"}
                 except Exception as retry_err:
                     return {"ok": False, "message": f"BiliPill 已启动但请求失败: {retry_err}"}
             return {"ok": False, "message": f"无法连接到 BiliPill ({self.base_url})，请确认 BiliPill 正在运行: {e}"}
