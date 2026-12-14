@@ -29,6 +29,7 @@ public static class ConfigService
                 {
                     cfg.Volume = Math.Clamp(cfg.Volume, 0.0, 1.0);
                     cfg.BackgroundOpacity = Math.Clamp(cfg.BackgroundOpacity, 0.5, 1.0);
+                    if (cfg.ApiPort is < 1024 or > 65535) cfg.ApiPort = 22333;
                     return cfg;
                 }
             }

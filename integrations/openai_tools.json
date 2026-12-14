@@ -1,0 +1,90 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "bilipill_search_and_play",
+      "description": "在 B 站搜索歌曲或纯音乐并立即用 BiliPill 播放。当用户让你点歌、放某首歌、放某种氛围音乐时调用。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "歌名、歌手或风格关键词，例如 '晴天 周杰伦' 或 '缘之空 纯音乐'"
+          },
+          "musicOnly": {
+            "type": "boolean",
+            "description": "是否仅搜索 B 站音乐区，默认 false"
+          }
+        },
+        "required": ["query"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "bilipill_control",
+      "description": "控制 BiliPill 音乐播放：暂停、继续、切下一首、上一首、调节音量、切换播放模式或查询当前播放状态。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["status", "pause", "resume", "toggle", "next", "prev", "volume", "mode"],
+            "description": "要执行的操作"
+          },
+          "percent": {
+            "type": "integer",
+            "description": "当 action 为 volume 时指定的音量百分比 (0-100)"
+          },
+          "delta": {
+            "type": "integer",
+            "description": "当 action 为 volume 时相对增减音量，例如 10 表示调大 10%，-10 表示调小 10%"
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["sequential", "shuffle", "repeat_one"],
+            "description": "当 action 为 mode 时的播放模式"
+          }
+        },
+        "required": ["action"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "bilipill_switch_folder",
+      "description": "切换并播放用户 B 站账号下的指定收藏夹或订阅合集；若不传 name 则返回所有收藏夹列表。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "收藏夹或合集名称关键词（留空则返回全部列表）"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "bilipill_play_url",
+      "description": "播放指定的 B 站链接（收藏夹、合集、系列、多P视频 BV 号或 b23.tv 短链），或在当前歌单内按歌名关键词切歌。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "B 站链接或 BV 号"
+          },
+          "keyword": {
+            "type": "string",
+            "description": "当前歌单内的歌名关键词（若当前列表没有则自动去 B 站搜索）"
+          }
+        }
+      }
+    }
+  }
+]

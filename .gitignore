@@ -30,6 +30,10 @@ appsettings.Local.json
 *.cookie
 cookies.txt
 
+# Python cache
+__pycache__/
+*.pyc
+
 # OS junk
 Thumbs.db
 Desktop.ini

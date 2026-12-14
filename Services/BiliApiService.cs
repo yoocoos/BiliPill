@@ -861,6 +861,107 @@ public class BiliApiService : IDisposable
         }
     }
 
+    public async Task<List<TrackItem>> SearchVideosAsync(
+        string keyword, int limit = 10, bool musicOnly = false, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(keyword))
+            return [];
+
+        limit = Math.Clamp(limit, 1, 20);
+        await EnsureWbiKeyAsync(ct);
+
+        var param = new Dictionary<string, string>
+        {
+            ["search_type"] = "video",
+            ["keyword"] = keyword.Trim(),
+            ["page"] = "1",
+            ["page_size"] = limit.ToString()
+        };
+        if (musicOnly)
+            param["tids"] = "3";
+
+        JsonDocument? doc = null;
+        try
+        {
+            var url = !string.IsNullOrEmpty(_wbiMixinKey)
+                ? $"https://api.bilibili.com/x/web-interface/wbi/search/type?{SignWbiQuery(param)}"
+                : $"https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword={Uri.EscapeDataString(keyword.Trim())}&page=1&page_size={limit}{(musicOnly ? "&tids=3" : "")}";
+            doc = await GetJsonAsync(url, ct);
+            var list = ParseSearchResults(doc.RootElement, limit);
+            if (list.Count > 0)
+                return list;
+        }
+        catch { }
+        finally
+        {
+            doc?.Dispose();
+        }
+
+        using var fallbackDoc = await GetJsonAsync(
+            $"https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword={Uri.EscapeDataString(keyword.Trim())}&page=1&page_size={limit}{(musicOnly ? "&tids=3" : "")}",
+            ct);
+        return ParseSearchResults(fallbackDoc.RootElement, limit);
+    }
+
+    private static List<TrackItem> ParseSearchResults(JsonElement root, int limit)
+    {
+        var tracks = new List<TrackItem>();
+        if (!root.TryGetProperty("code", out var c) || c.GetInt32() != 0)
+            return tracks;
+        if (!root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object)
+            return tracks;
+        if (!data.TryGetProperty("result", out var result) || result.ValueKind != JsonValueKind.Array)
+            return tracks;
+
+        foreach (var item in result.EnumerateArray())
+        {
+            if (tracks.Count >= limit) break;
+            var bvid = item.TryGetProperty("bvid", out var bv) ? bv.GetString() ?? "" : "";
+            if (string.IsNullOrWhiteSpace(bvid)) continue;
+
+            var rawTitle = item.TryGetProperty("title", out var t) ? t.GetString() ?? "" : "";
+            var cleanTitle = WebUtility.HtmlDecode(Regex.Replace(rawTitle, "<[^>]+>", "")).Trim();
+            var author = item.TryGetProperty("author", out var au) ? au.GetString() ?? "" : "";
+            var pic = NormalizeImageUrl(item.TryGetProperty("pic", out var p) ? p.GetString() ?? "" : "");
+            var aid = item.TryGetProperty("aid", out var a) && a.ValueKind == JsonValueKind.Number ? a.GetInt64() : 0;
+
+            int durationSeconds = 0;
+            if (item.TryGetProperty("duration", out var durProp))
+            {
+                if (durProp.ValueKind == JsonValueKind.Number)
+                    durationSeconds = durProp.GetInt32();
+                else if (durProp.ValueKind == JsonValueKind.String)
+                    durationSeconds = ParseDurationText(durProp.GetString() ?? "");
+            }
+
+            tracks.Add(new TrackItem
+            {
+                Bvid = bvid,
+                Aid = aid,
+                Cid = 0,
+                Title = string.IsNullOrWhiteSpace(cleanTitle) ? bvid : cleanTitle,
+                Author = author,
+                CoverUrl = pic,
+                DurationSeconds = durationSeconds
+            });
+        }
+
+        return tracks;
+    }
+
+    private static int ParseDurationText(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return 0;
+        var parts = text.Trim().Split(':');
+        int total = 0;
+        foreach (var p in parts)
+        {
+            if (!int.TryParse(p, out var val)) return 0;
+            total = total * 60 + val;
+        }
+        return total;
+    }
+
     public async Task<List<string>> GetAudioStreamUrlsAsync(TrackItem track, CancellationToken ct = default)
     {
         if (track.Cid <= 0)

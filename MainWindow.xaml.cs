@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private readonly BiliApiService _api = new();
     private readonly LocalAudioProxy _proxy = new();
     private readonly AudioEngine _audio = new();
+    private readonly LocalControlApi _controlApi;
     private readonly Random _rng = new();
 
     private readonly DispatcherTimer _uiTimer;
@@ -63,6 +64,10 @@ public partial class MainWindow : Window
         _audio.Volume = Config.Volume;
         if (!string.IsNullOrWhiteSpace(Config.CookieHeader))
             _api.SetCookie(Config.CookieHeader);
+
+        _controlApi = new LocalControlApi(this, _api);
+        if (Config.ApiEnabled)
+            _controlApi.TryStart(Config.ApiPort);
 
         ApplyPillSize(Config.PillSize, save: false);
         ApplyBackgroundOpacity(Config.BackgroundOpacity, save: false);
@@ -657,6 +662,68 @@ public partial class MainWindow : Window
         ShowTemporaryToast(Config.ShowSongCover ? "圆标：歌曲封面" : "圆标：账号头像");
     }
 
+    public object GetStatusSnapshot()
+    {
+        var track = (CurrentTrackIndex >= 0 && CurrentTrackIndex < Tracks.Count)
+            ? Tracks[CurrentTrackIndex]
+            : null;
+        return new
+        {
+            isPlaying = _audio.IsPlaying,
+            isPaused = _audio.IsPaused,
+            hasMedia = _audio.HasMedia,
+            folderTitle = Config.CurrentFavTitle,
+            trackIndex = CurrentTrackIndex,
+            trackCount = Tracks.Count,
+            volume = Math.Round(Config.Volume, 2),
+            volumePercent = (int)Math.Round(Config.Volume * 100),
+            playMode = Config.PlayMode.ToString().ToLowerInvariant(),
+            progress = Math.Round(_audio.Progress, 4),
+            apiPort = _controlApi.IsRunning ? _controlApi.Port : 0,
+            currentTrack = track == null ? null : new
+            {
+                bvid = track.Bvid,
+                cid = track.Cid,
+                title = track.Title,
+                author = track.Author,
+                duration = track.DurationText
+            }
+        };
+    }
+
+    public async Task LoadSearchResultsAndPlayAsync(string query, List<TrackItem> results, int pickIndex)
+    {
+        if (results.Count == 0) return;
+        Tracks.Clear();
+        Tracks.AddRange(results);
+
+        Config.CurrentSourceType = PlaylistSourceType.Video;
+        Config.CurrentFavId = 0;
+        Config.CurrentSourceMid = 0;
+        Config.CurrentSourceBvid = results[pickIndex].Bvid;
+        Config.CurrentFavTitle = $"搜索: {query}";
+        ConfigService.Save(Config);
+
+        await PlayTrackAtIndexAsync(pickIndex);
+        _popup?.RefreshState();
+    }
+
+    public void PausePlayback() => _audio.Pause();
+
+    public async Task ResumeOrStartAsync()
+    {
+        if (Tracks.Count == 0) return;
+        if (!_audio.HasMedia)
+        {
+            var idx = CurrentTrackIndex >= 0 ? CurrentTrackIndex : 0;
+            await PlayTrackAtIndexAsync(idx);
+            return;
+        }
+        _audio.Play();
+    }
+
+    public void SetPlayModePublic(PlayMode mode) => SetPlayMode(mode);
+
     public void ExitApplication()
     {
         SaveWindowPosition();
@@ -665,6 +732,7 @@ public partial class MainWindow : Window
         _marqueeTimer.Stop();
         _volumeToastTimer.Stop();
         _playCts?.Cancel();
+        _controlApi.Dispose();
         _audio.Dispose();
         _proxy.Dispose();
         _api.Dispose();
@@ -1031,7 +1099,9 @@ public partial class MainWindow : Window
 
         var mCredit = new MenuItem
         {
-            Header = "BiliPill · Gemini 4 Neon & 鸢克斯",
+            Header = _controlApi.IsRunning
+                ? $"AI 接口 127.0.0.1:{_controlApi.Port} · Gemini 4 Neon & 鸢克斯"
+                : "BiliPill · Gemini 4 Neon & 鸢克斯",
             IsEnabled = false,
             FontSize = 11,
             Padding = new Thickness(10, 4, 10, 4)

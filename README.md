@@ -93,6 +93,58 @@ dotnet publish BiliPill.csproj -c Release -r win-x64 --self-contained false -p:P
 
 ---
 
+## AI 小助手接入指南（让 AI 帮你点歌 / 切歌）
+
+BiliPill 启动后会自动在 **仅限本机** 的 `http://127.0.0.1:22333` 开启轻量 HTTP JSON 控制接口（可在 `%LocalAppData%\BiliPill\config.json` 中通过 `ApiEnabled` / `ApiPort` 开关或修改端口），提供 **3 种零门槛接入方式**：
+
+### 方式 A：直接调用本地 HTTP API（适合任意语言 / 前端桌宠 / Function Calling）
+```bash
+# 搜索并点歌（最常用！）
+curl -X POST http://127.0.0.1:22333/api/search-play -H "Content-Type: application/json" -d "{\"query\":\"缘之空 纯音乐\"}"
+
+# 查看当前正在听什么
+curl http://127.0.0.1:22333/api/status
+
+# 切到我的“音乐”收藏夹
+curl -X POST http://127.0.0.1:22333/api/folder -H "Content-Type: application/json" -d "{\"name\":\"音乐\"}"
+
+# 下一首 / 暂停 / 调音量
+curl -X POST http://127.0.0.1:22333/api/next
+curl -X POST http://127.0.0.1:22333/api/pause
+curl -X POST http://127.0.0.1:22333/api/volume -H "Content-Type: application/json" -d "{\"percent\":40}"
+
+# 获取标准 OpenAI Function Calling Tools JSON Schema
+curl http://127.0.0.1:22333/api/schema
+```
+
+仓库 `integrations/` 目录已附带现成工具包（零第三方依赖）：
+- `integrations/openai_tools.json`：直接传给 OpenAI / Gemini / DeepSeek 等大模型的 `tools` 参数；
+- `integrations/bilipill_client.py`：Python 客户端与 `dispatch_tool_call(name, arguments)` 调度函数（支持配置 `exe_path` 或将 `BiliPill.exe` 放在同目录，检测到未启动时**自动拉起 `BiliPill.exe` 再点歌**）。
+
+### 方式 B：MCP Server 接入（适合支持 MCP 的 AI 桌面助手）
+仓库已内置纯 Python 标准库 MCP 桥接脚本 `integrations/mcp_server.py`（无需 `pip install` 任何依赖）：
+```json
+{
+  "mcpServers": {
+    "bilipill": {
+      "command": "python",
+      "args": ["<你的路径>/BiliPill/integrations/mcp_server.py"]
+    }
+  }
+}
+```
+
+### 方式 C：CLI 命令行直控（适合仅支持执行命令的 Agent）
+```bash
+BiliPill.exe --cmd search-play "晴天 周杰伦"
+BiliPill.exe --cmd folder "音乐"
+BiliPill.exe --cmd next
+BiliPill.exe --cmd volume 50
+BiliPill.exe --cmd status
+```
+
+---
+
 ## 隐私与安全说明
 
 - 本软件**不会**向任何第三方服务器上传你的任何数据，所有网络请求仅直接发往 Bilibili 官方接口及 CDN。

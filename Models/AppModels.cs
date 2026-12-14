@@ -62,6 +62,9 @@ public class AppConfig
     public bool Topmost { get; set; } = true;
     public bool ShowSongCover { get; set; } = false;
 
+    public bool ApiEnabled { get; set; } = true;
+    public int ApiPort { get; set; } = 22333;
+
     public double? WindowLeft { get; set; }
     public double? WindowTop { get; set; }
 }
