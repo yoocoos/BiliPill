@@ -196,6 +196,42 @@ class BiliPillClient:
             return {"ok": True, "message": "BiliPill 未运行，无需关闭"}
         return self._request("POST", "/api/quit", {}, allow_auto_launch=False)
 
+    def queue_add(
+        self,
+        items: list[str | dict[str, Any]] | str,
+        *,
+        position: str = "end",
+        replace: bool = False,
+        play_now: bool | None = None,
+        playlist_title: str | None = None,
+        music_only: bool = False,
+    ) -> dict[str, Any]:
+        item_list = [items] if isinstance(items, str) else list(items)
+        payload: dict[str, Any] = {
+            "items": item_list,
+            "position": position,
+            "replace": replace,
+            "musicOnly": music_only,
+        }
+        if play_now is not None:
+            payload["playNow"] = play_now
+        if playlist_title:
+            payload["playlistTitle"] = playlist_title
+        return self._request("POST", "/api/queue/add", payload)
+
+    def queue_remove(self, *, index: int | None = None, bvid: str | None = None, keyword: str | None = None) -> dict[str, Any]:
+        payload: dict[str, Any] = {}
+        if index is not None:
+            payload["index"] = index
+        if bvid:
+            payload["bvid"] = bvid
+        if keyword:
+            payload["keyword"] = keyword
+        return self._request("POST", "/api/queue/remove", payload)
+
+    def queue_clear(self) -> dict[str, Any]:
+        return self._request("POST", "/api/queue/clear", {})
+
 
 def dispatch_tool_call(
     tool_name: str,
@@ -251,6 +287,50 @@ def dispatch_tool_call(
         if not name:
             return client.folders()
         return client.switch_folder(name=name)
+
+    if tool_name == "bilipill_manage_playlist":
+        action = str(args.get("action", "list")).lower()
+        if action == "list":
+            return client.tracks()
+        if action == "clear":
+            return client.queue_clear()
+        if action == "remove":
+            return client.queue_remove(
+                index=args.get("index"),
+                bvid=args.get("bvid"),
+                keyword=args.get("keyword"),
+            )
+        items = args.get("items") or []
+        if isinstance(items, str):
+            items = [items]
+        if action == "add":
+            return client.queue_add(
+                items,
+                position="end",
+                replace=False,
+                play_now=args.get("playNow"),
+                playlist_title=args.get("playlistTitle"),
+                music_only=bool(args.get("musicOnly", False)),
+            )
+        if action == "add_next":
+            return client.queue_add(
+                items,
+                position="next",
+                replace=False,
+                play_now=args.get("playNow"),
+                playlist_title=args.get("playlistTitle"),
+                music_only=bool(args.get("musicOnly", False)),
+            )
+        if action == "create_playlist":
+            return client.queue_add(
+                items,
+                position="end",
+                replace=True,
+                play_now=args.get("playNow", True),
+                playlist_title=args.get("playlistTitle") or "AI 推荐歌单",
+                music_only=bool(args.get("musicOnly", False)),
+            )
+        return {"ok": False, "message": f"未知 action: {action}"}
 
     if tool_name == "bilipill_play_url":
         return client.play(url=args.get("url"), keyword=args.get("keyword"))

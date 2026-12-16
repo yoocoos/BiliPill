@@ -709,6 +709,147 @@ public partial class MainWindow : Window
         _popup?.RefreshState();
     }
 
+    public async Task<(List<TrackItem> Added, int FirstAddedIndex)> AddTracksToPlaylistAsync(
+        List<TrackItem> incoming,
+        bool insertNext = false,
+        bool replace = false,
+        bool playNow = false,
+        string? playlistTitle = null)
+    {
+        var added = new List<TrackItem>();
+        if (incoming.Count == 0)
+            return (added, -1);
+
+        if (replace)
+        {
+            Tracks.Clear();
+            CurrentTrackIndex = -1;
+            Config.CurrentSourceType = PlaylistSourceType.Video;
+            Config.CurrentFavId = 0;
+            Config.CurrentSourceMid = 0;
+            Config.CurrentFavTitle = string.IsNullOrWhiteSpace(playlistTitle) ? "AI 推荐歌单" : playlistTitle.Trim();
+        }
+        else if (Tracks.Count == 0 && !string.IsNullOrWhiteSpace(playlistTitle))
+        {
+            Config.CurrentFavTitle = playlistTitle.Trim();
+        }
+        else if (string.IsNullOrWhiteSpace(Config.CurrentFavTitle))
+        {
+            Config.CurrentFavTitle = string.IsNullOrWhiteSpace(playlistTitle) ? "自定义列表" : playlistTitle.Trim();
+        }
+
+        // Deduplicate against existing tracks (by Bvid + Cid when Cid > 0, else by Bvid)
+        var uniqueIncoming = new List<TrackItem>();
+        foreach (var t in incoming)
+        {
+            if (string.IsNullOrWhiteSpace(t.Bvid)) continue;
+            bool exists = Tracks.Any(e =>
+                e.Bvid.Equals(t.Bvid, StringComparison.OrdinalIgnoreCase) &&
+                (t.Cid <= 0 || e.Cid <= 0 || e.Cid == t.Cid))
+                || uniqueIncoming.Any(e =>
+                    e.Bvid.Equals(t.Bvid, StringComparison.OrdinalIgnoreCase) &&
+                    (t.Cid <= 0 || e.Cid <= 0 || e.Cid == t.Cid));
+            if (!exists)
+                uniqueIncoming.Add(t);
+        }
+
+        if (uniqueIncoming.Count == 0)
+        {
+            _popup?.RefreshState();
+            return (added, -1);
+        }
+
+        int insertAt;
+        if (insertNext && CurrentTrackIndex >= 0 && CurrentTrackIndex < Tracks.Count)
+        {
+            insertAt = CurrentTrackIndex + 1;
+            Tracks.InsertRange(insertAt, uniqueIncoming);
+        }
+        else
+        {
+            insertAt = Tracks.Count;
+            Tracks.AddRange(uniqueIncoming);
+        }
+
+        added.AddRange(uniqueIncoming);
+        if (string.IsNullOrWhiteSpace(Config.CurrentSourceBvid) && added.Count > 0)
+            Config.CurrentSourceBvid = added[0].Bvid;
+        ConfigService.Save(Config);
+
+        if (playNow || (replace && Tracks.Count > 0) || (!_audio.HasMedia && CurrentTrackIndex < 0))
+        {
+            await PlayTrackAtIndexAsync(insertAt);
+        }
+        else
+        {
+            var toast = insertNext
+                ? (added.Count == 1 ? $"已插播：{added[0].Title}" : $"已插播 {added.Count} 首到下一首")
+                : (added.Count == 1 ? $"已加入列表：{added[0].Title}" : $"已加入 {added.Count} 首到列表");
+            ShowTemporaryToast(toast);
+            _popup?.RefreshState();
+        }
+
+        return (added, insertAt);
+    }
+
+    public TrackItem? RemoveTrackFromPlaylist(int? index, string? bvid, string? keyword)
+    {
+        if (Tracks.Count == 0) return null;
+
+        int targetIdx = -1;
+        if (index.HasValue && index.Value >= 0 && index.Value < Tracks.Count)
+        {
+            targetIdx = index.Value;
+        }
+        else if (!string.IsNullOrWhiteSpace(bvid))
+        {
+            targetIdx = Tracks.FindIndex(t => t.Bvid.Equals(bvid.Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+        else if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            targetIdx = Tracks.FindIndex(t =>
+                t.Title.Contains(keyword.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                t.Author.Contains(keyword.Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (targetIdx < 0) return null;
+
+        var removed = Tracks[targetIdx];
+        Tracks.RemoveAt(targetIdx);
+
+        if (Tracks.Count == 0)
+        {
+            CurrentTrackIndex = -1;
+            _audio.Stop();
+            UpdatePlayPauseIcons(false, isLoading: false);
+            SetBaseStatus("播放列表已清空");
+        }
+        else if (targetIdx < CurrentTrackIndex)
+        {
+            CurrentTrackIndex--;
+        }
+        else if (targetIdx == CurrentTrackIndex)
+        {
+            CurrentTrackIndex = Math.Min(CurrentTrackIndex, Tracks.Count - 1);
+            if (_audio.IsPlaying)
+                _ = PlayTrackAtIndexAsync(CurrentTrackIndex);
+        }
+
+        ShowTemporaryToast($"已移除：{removed.Title}");
+        _popup?.RefreshState();
+        return removed;
+    }
+
+    public void ClearPlaylist()
+    {
+        Tracks.Clear();
+        CurrentTrackIndex = -1;
+        _audio.Stop();
+        UpdatePlayPauseIcons(false, isLoading: false);
+        SetBaseStatus("播放列表已清空");
+        _popup?.RefreshState();
+    }
+
     public void PausePlayback() => _audio.Pause();
 
     public async Task ResumeOrStartAsync()

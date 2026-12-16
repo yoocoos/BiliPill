@@ -137,6 +137,9 @@ public class LocalControlApi : IDisposable
                         "GET  /api/search?query=...",
                         "POST /api/search-play  {query, pickIndex?, limit?, musicOnly?}",
                         "POST /api/play         {url? | bvid? | index? | keyword?}",
+                        "POST /api/queue/add    {query? | url? | bvid? | items?: [...], position?: end|next, replace?, playNow?, playlistTitle?}",
+                        "POST /api/queue/remove {index? | bvid? | keyword?}",
+                        "POST /api/queue/clear",
                         "POST /api/folder       {id? | name?, autoPlay?}",
                         "POST /api/pause | /api/resume | /api/toggle | /api/next | /api/prev",
                         "POST /api/volume       {volume? | percent? | delta?}",
@@ -314,6 +317,48 @@ public class LocalControlApi : IDisposable
                     return (200, new { ok = true, message = "已继续播放", data = cur });
                 }
 
+            case "/api/queue/add":
+            case "/api/playlist/add":
+                return await HandleQueueAddAsync(req, ct);
+
+            case "/api/queue/remove":
+            case "/api/playlist/remove":
+                {
+                    var idx = req.GetInt("index");
+                    var bvid = req.GetString("bvid");
+                    var kw = req.GetString("keyword") ?? req.GetString("title");
+                    if (!idx.HasValue && string.IsNullOrWhiteSpace(bvid) && string.IsNullOrWhiteSpace(kw))
+                        return (400, new { ok = false, message = "请提供 index、bvid 或 keyword 以指定要移除的歌曲" });
+
+                    var (removed, st) = await _controller.Dispatcher.InvokeAsync(() =>
+                    {
+                        var r = _controller.RemoveTrackFromPlaylist(idx, bvid, kw);
+                        return (r, _controller.GetStatusSnapshot());
+                    });
+
+                    if (removed == null)
+                        return (404, new { ok = false, message = "当前列表中未找到匹配的歌曲" });
+
+                    return (200, new
+                    {
+                        ok = true,
+                        message = $"已从列表移除：{removed.Title}",
+                        removed = new { bvid = removed.Bvid, title = removed.Title, author = removed.Author },
+                        data = st
+                    });
+                }
+
+            case "/api/queue/clear":
+            case "/api/playlist/clear":
+                {
+                    var st = await _controller.Dispatcher.InvokeAsync(() =>
+                    {
+                        _controller.ClearPlaylist();
+                        return _controller.GetStatusSnapshot();
+                    });
+                    return (200, new { ok = true, message = "已清空当前播放列表", data = st });
+                }
+
             case "/api/folder":
                 {
                     var id = req.GetLong("id");
@@ -447,6 +492,155 @@ public class LocalControlApi : IDisposable
         }
     }
 
+    private async Task<(int StatusCode, object Payload)> HandleQueueAddAsync(HttpRequest req, CancellationToken ct)
+    {
+        var position = (req.GetString("position") ?? "end").Trim().ToLowerInvariant();
+        bool insertNext = position is "next" or "front" or "insert_next";
+        bool replace = req.GetBool("replace") ?? false;
+        bool playNow = req.GetBool("playNow") ?? replace;
+        bool musicOnly = req.GetBool("musicOnly") ?? false;
+        var playlistTitle = req.GetString("playlistTitle") ?? req.GetString("title");
+
+        // Collect raw entries from `items` array AND/OR single `query`/`url`/`bvid` fields
+        var specs = new List<(string? UrlOrBvid, string? Query)>();
+
+        if (req.JsonBody.HasValue && req.JsonBody.Value.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var prop in req.JsonBody.Value.EnumerateObject())
+            {
+                if (prop.Name.Equals("items", StringComparison.OrdinalIgnoreCase) &&
+                    prop.Value.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var el in prop.Value.EnumerateArray())
+                    {
+                        if (el.ValueKind == JsonValueKind.String)
+                        {
+                            var s = el.GetString()?.Trim();
+                            if (!string.IsNullOrWhiteSpace(s))
+                                specs.Add(ClassifyRawSpec(s));
+                        }
+                        else if (el.ValueKind == JsonValueKind.Object)
+                        {
+                            string? u = TryGetPropString(el, "url") ?? TryGetPropString(el, "bvid");
+                            string? q = TryGetPropString(el, "query") ?? TryGetPropString(el, "keyword") ?? TryGetPropString(el, "title");
+                            if (!string.IsNullOrWhiteSpace(u) || !string.IsNullOrWhiteSpace(q))
+                                specs.Add((u, q));
+                        }
+                    }
+                }
+            }
+        }
+
+        var singleUrl = req.GetString("url") ?? req.GetString("bvid");
+        var singleQuery = req.GetString("query") ?? req.GetString("keyword") ?? req.GetString("q");
+        if (!string.IsNullOrWhiteSpace(singleUrl) || !string.IsNullOrWhiteSpace(singleQuery))
+            specs.Add((singleUrl, singleQuery));
+
+        if (specs.Count == 0)
+            return (400, new { ok = false, message = "请提供 query、url、bvid 或 items 数组来添加歌曲" });
+
+        // Resolve up to 20 entries cleanly
+        var resolvedTracks = new List<TrackItem>();
+        var failed = new List<string>();
+        foreach (var (urlOrBvid, query) in specs.Take(20))
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(urlOrBvid))
+                {
+                    var src = await _api.ParseInputAsync(urlOrBvid, ct);
+                    if (src == null)
+                    {
+                        failed.Add($"无法识别：{urlOrBvid}");
+                        continue;
+                    }
+
+                    // If user passed a single BV directly, add just that track (or multi-P pages) without accidentally pulling whole ugc_season when building a mixed playlist
+                    var loaded = await _api.LoadPlaylistAsync(src, ct);
+                    if (loaded.Tracks.Count == 0)
+                    {
+                        failed.Add($"列表为空：{urlOrBvid}");
+                        continue;
+                    }
+
+                    if (src.Type == PlaylistSourceType.Video && specs.Count > 1 && loaded.Tracks.Count > 1)
+                    {
+                        // In a multi-item mixed queue, pick the exact requested BV/page instead of dumping an entire ugc_season
+                        resolvedTracks.Add(loaded.Tracks[Math.Clamp(loaded.PreferredStartIndex, 0, loaded.Tracks.Count - 1)]);
+                    }
+                    else
+                    {
+                        resolvedTracks.AddRange(loaded.Tracks);
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(query))
+                {
+                    var searchList = await _api.SearchVideosAsync(query, limit: 3, musicOnly: musicOnly, smartRank: true, ct: ct);
+                    if (searchList.Count == 0)
+                    {
+                        failed.Add($"未搜到：{query}");
+                        continue;
+                    }
+                    resolvedTracks.Add(searchList[0]);
+                }
+            }
+            catch (Exception ex)
+            {
+                failed.Add($"{urlOrBvid ?? query}: {ex.Message}");
+            }
+        }
+
+        if (resolvedTracks.Count == 0)
+            return (404, new { ok = false, message = "未能解析出任何可添加的歌曲", failed });
+
+        var (added, firstIdx, status) = await _controller.Dispatcher.InvokeAsync(async () =>
+        {
+            var (a, idx) = await _controller.AddTracksToPlaylistAsync(
+                resolvedTracks,
+                insertNext: insertNext,
+                replace: replace,
+                playNow: playNow,
+                playlistTitle: playlistTitle);
+            return (a, idx, _controller.GetStatusSnapshot());
+        }).Task.Unwrap();
+
+        return (200, new
+        {
+            ok = true,
+            message = added.Count > 0
+                ? $"已成功添加 {added.Count} 首歌曲到播放列表"
+                : "这些歌曲已在播放列表中（已自动去重）",
+            addedCount = added.Count,
+            firstAddedIndex = firstIdx,
+            added = added.Select(t => new { bvid = t.Bvid, title = t.Title, author = t.Author, duration = t.DurationText }).ToList(),
+            failed,
+            data = status
+        });
+    }
+
+    private static (string? UrlOrBvid, string? Query) ClassifyRawSpec(string raw)
+    {
+        if (raw.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+            raw.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+            raw.Contains("bilibili.com", StringComparison.OrdinalIgnoreCase) ||
+            raw.Contains("b23.tv", StringComparison.OrdinalIgnoreCase) ||
+            System.Text.RegularExpressions.Regex.IsMatch(raw, @"^BV[0-9A-Za-z]{10}$"))
+        {
+            return (raw, null);
+        }
+        return (null, raw);
+    }
+
+    private static string? TryGetPropString(JsonElement obj, string name)
+    {
+        foreach (var p in obj.EnumerateObject())
+        {
+            if (p.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                return p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : p.Value.ToString();
+        }
+        return null;
+    }
+
     private static object BuildOpenAiToolsSchema() => new
     {
         ok = true,
@@ -536,6 +730,40 @@ public class LocalControlApi : IDisposable
                         {
                             ["name"] = new { type = "string", description = "收藏夹名称关键词（留空则返回全部收藏夹列表）" }
                         }
+                    }
+                }
+            },
+            new
+            {
+                type = "function",
+                function = new
+                {
+                    name = "bilipill_manage_playlist",
+                    description = "向当前播放列表添加一首或多首不同的歌曲（支持歌名关键词、BV 号或 B 站链接）、插播为下一首、一次性创建全新 AI 推荐歌单、移除歌曲、清空或查看当前歌单。",
+                    parameters = new
+                    {
+                        type = "object",
+                        properties = new Dictionary<string, object>
+                        {
+                            ["action"] = new
+                            {
+                                type = "string",
+                                @enum = new[] { "add", "add_next", "create_playlist", "remove", "clear", "list" },
+                                description = "add=追加到末尾，add_next=插播到下一首，create_playlist=清空并新建歌单立即播，remove=移除歌曲，clear=清空列表，list=查看当前歌单"
+                            },
+                            ["items"] = new
+                            {
+                                type = "array",
+                                items = new { type = "string" },
+                                description = "要添加的歌曲列表，每项可以是歌名关键词（如 '晴天 周杰伦'）、BV 号（如 'BV1LLwseoEYr'）或 B 站链接，可一次传多首"
+                            },
+                            ["playlistTitle"] = new { type = "string", description = "创建新歌单时的名称，例如 '柚柚的深夜纯音乐'" },
+                            ["playNow"] = new { type = "boolean", description = "添加后是否立即切换播放新加入的第一首，默认 false（create_playlist 默认 true）" },
+                            ["musicOnly"] = new { type = "boolean", description = "按关键词搜歌时是否仅限 B 站音乐区，默认 false" },
+                            ["keyword"] = new { type = "string", description = "当 action 为 remove 时按歌名关键词移除" },
+                            ["index"] = new { type = "integer", description = "当 action 为 remove 时按列表序号移除（从 0 开始）" }
+                        },
+                        required = new[] { "action" }
                     }
                 }
             },

@@ -96,13 +96,30 @@ public partial class App : System.Windows.Application
             {
                 resp = await PostJsonAsync(http, $"{baseUrl}/api/mode", new { mode = arg });
             }
+            else if (action is "queue-add" or "add")
+            {
+                resp = await PostJsonAsync(http, $"{baseUrl}/api/queue/add", new { items = new[] { arg }, position = "end" });
+            }
+            else if (action is "queue-next" or "add-next")
+            {
+                resp = await PostJsonAsync(http, $"{baseUrl}/api/queue/add", new { items = new[] { arg }, position = "next" });
+            }
+            else if (action is "queue-remove" or "remove")
+            {
+                object body = int.TryParse(arg, out var idx) ? new { index = idx } : new { keyword = arg };
+                resp = await PostJsonAsync(http, $"{baseUrl}/api/queue/remove", body);
+            }
+            else if (action is "queue-clear" or "clear")
+            {
+                resp = await PostJsonAsync(http, $"{baseUrl}/api/queue/clear", new { });
+            }
             else if (action is "pause" or "resume" or "toggle" or "next" or "prev" or "show" or "hide" or "minimize" or "quit" or "exit")
             {
                 resp = await PostJsonAsync(http, $"{baseUrl}/api/{action}", new { });
             }
             else
             {
-                Console.WriteLine("{\"ok\":false,\"message\":\"未知命令。支持: status, folders, tracks, search, search-play, play, folder, pause, resume, toggle, next, prev, volume, mode, show, hide, quit\"}");
+                Console.WriteLine("{\"ok\":false,\"message\":\"未知命令。支持: status, folders, tracks, search, search-play, play, folder, queue-add, queue-next, queue-remove, queue-clear, pause, resume, toggle, next, prev, volume, mode, show, hide, quit\"}");
                 return 2;
             }
 

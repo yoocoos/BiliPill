@@ -95,6 +95,49 @@
   {
     "type": "function",
     "function": {
+      "name": "bilipill_manage_playlist",
+      "description": "向当前播放列表添加一首或多首不同的歌曲（支持歌名关键词、BV 号或 B 站链接）、插播为下一首、一次性创建全新 AI 推荐歌单、移除歌曲、清空或查看当前歌单。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["add", "add_next", "create_playlist", "remove", "clear", "list"],
+            "description": "add=追加到列表末尾，add_next=插播到当前曲目下一首，create_playlist=清空并新建歌单立即播，remove=移除歌曲，clear=清空列表，list=查看当前歌单"
+          },
+          "items": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "要添加的歌曲列表，每项可以是歌名关键词（如 '晴天 周杰伦'）、BV 号（如 'BV1LLwseoEYr'）或 B 站链接，支持一次添加多首不同的歌"
+          },
+          "playlistTitle": {
+            "type": "string",
+            "description": "创建新歌单时的名称，例如 '柚柚的深夜歌单'"
+          },
+          "playNow": {
+            "type": "boolean",
+            "description": "添加后是否立即切换播放新加入的第一首，默认 false（create_playlist 默认 true）"
+          },
+          "musicOnly": {
+            "type": "boolean",
+            "description": "按关键词搜歌时是否仅限 B 站音乐区，默认 false"
+          },
+          "keyword": {
+            "type": "string",
+            "description": "当 action 为 remove 时按歌名关键词移除"
+          },
+          "index": {
+            "type": "integer",
+            "description": "当 action 为 remove 时按列表序号移除（从 0 开始）"
+          }
+        },
+        "required": ["action"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
       "name": "bilipill_play_url",
       "description": "播放指定的 B 站链接（收藏夹、合集、系列、多P视频 BV 号或 b23.tv 短链），或在当前歌单内按歌名关键词切歌。",
       "parameters": {

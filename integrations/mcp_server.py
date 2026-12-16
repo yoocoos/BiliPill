@@ -79,6 +79,30 @@ MCP_TOOLS = [
         },
     },
     {
+        "name": "bilipill_manage_playlist",
+        "description": "向当前播放列表追加一首或多首不同的歌(add)、插播为下一首(add_next)、创建全新 AI 推荐歌单(create_playlist)、移除歌曲(remove)、清空(clear)或查看歌单(list)。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["add", "add_next", "create_playlist", "remove", "clear", "list"],
+                },
+                "items": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "歌名关键词、BV 号或 B 站链接数组（可一次加多首不同的歌）",
+                },
+                "playlistTitle": {"type": "string", "description": "新歌单名称"},
+                "playNow": {"type": "boolean", "description": "添加后是否立即播放第一首"},
+                "musicOnly": {"type": "boolean", "description": "按关键词搜歌时是否仅限音乐区"},
+                "keyword": {"type": "string", "description": "remove 时按歌名移除"},
+                "index": {"type": "integer", "description": "remove 时按列表序号移除"},
+            },
+            "required": ["action"],
+        },
+    },
+    {
         "name": "bilipill_play_url",
         "description": "播放任意 B 站链接（收藏夹/合集/系列/多P视频 BV 号/b23.tv），或在当前歌单按歌名切歌。",
         "inputSchema": {

@@ -112,6 +112,17 @@ curl http://127.0.0.1:22333/api/status
 # 切到我的“音乐”收藏夹
 curl -X POST http://127.0.0.1:22333/api/folder -H "Content-Type: application/json" -d "{\"name\":\"音乐\"}"
 
+# 向当前列表追加一首或多首不同的歌（支持歌名关键词、BV号、B站链接混排，自动去重）
+curl -X POST http://127.0.0.1:22333/api/queue/add -H "Content-Type: application/json" -d "{\"items\":[\"周杰伦 晴天\",\"缘之空 纯音乐\",\"BV1LLwseoEYr\"],\"position\":\"end\"}"
+
+# 插播为下一首 / 清空并新建一个 AI 推荐歌单立即开播
+curl -X POST http://127.0.0.1:22333/api/queue/add -H "Content-Type: application/json" -d "{\"items\":[\"起风了 买辣椒也用券\"],\"position\":\"next\"}"
+curl -X POST http://127.0.0.1:22333/api/queue/add -H "Content-Type: application/json" -d "{\"items\":[\"夜的钢琴曲五\",\"千与千寻 总是多次\",\"夏天 久石让\"],\"replace\":true,\"playNow\":true,\"playlistTitle\":\"柚柚的深夜纯音乐\"}"
+
+# 移除某首歌 / 清空列表
+curl -X POST http://127.0.0.1:22333/api/queue/remove -H "Content-Type: application/json" -d "{\"keyword\":\"晴天\"}"
+curl -X POST http://127.0.0.1:22333/api/queue/clear
+
 # 下一首 / 暂停 / 调音量 / 隐藏药丸 / 显示药丸 / 关闭软件
 curl -X POST http://127.0.0.1:22333/api/next
 curl -X POST http://127.0.0.1:22333/api/pause
@@ -146,6 +157,8 @@ curl http://127.0.0.1:22333/api/schema
 BiliPill.exe --cmd search-play "晴天 周杰伦"
 BiliPill.exe --cmd folder "音乐"
 BiliPill.exe --cmd next
+BiliPill.exe --cmd queue-add "周杰伦 晴天"
+BiliPill.exe --cmd queue-next "起风了"
 BiliPill.exe --cmd volume 50
 BiliPill.exe --cmd hide
 BiliPill.exe --cmd show
