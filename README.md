@@ -4,10 +4,10 @@
 
 # BiliPill
 
-**一个极简、超轻量的 Windows 桌面 B 站纯音频小胶囊播放器**
+**一个极简、超轻量的 B 站纯音频播放器（Windows 桌面小胶囊 + Android 手机端）**
 
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?style=flat-square)](https://github.com/yoocoos/BiliPill)
-[![Runtime](https://img.shields.io/badge/.NET-9.0%20WPF-512BD4?style=flat-square)](https://dotnet.microsoft.com/)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Android-0078D6?style=flat-square)](https://github.com/yoocoos/BiliPill)
+[![Runtime](https://img.shields.io/badge/Stack-.NET%209%20WPF%20%2B%20Kotlin%20Compose-512BD4?style=flat-square)](https://github.com/yoocoos/BiliPill)
 [![License](https://img.shields.io/badge/License-MIT-FB7299?style=flat-square)](LICENSE)
 
 直接拉取 B 站 DASH 纯音频流播放，不加载网页、不解码视频画面、无 Electron / 浏览器内核负担，常驻桌面就像一枚安静的小胶囊。
@@ -58,9 +58,16 @@
 ## 快速上手
 
 ### 方式一：直接下载运行（推荐）
-1. 前往本仓库右侧的 **[Releases](https://github.com/yoocoos/BiliPill/releases)** 页面下载最新的 `BiliPill.exe`。
-2. 确保系统已安装 [.NET 9.0 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/9.0)（若下载的是独立版则无需额外安装）。
-3. 双击 `BiliPill.exe` 即可使用！
+前往本仓库右侧的 **[Releases](https://github.com/yoocoos/BiliPill/releases)** 页面下载对应平台的成品：
+- **Windows 桌面版**：下载 `BiliPill.exe`（需已安装 [.NET 9.0 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/9.0)），双击即用。
+- **Android 手机版**：下载 `BiliPill-Android.apk`，直接安装到 Android 8.0+ 手机即可使用。
+
+#### Android 手机版专属特性 (`android/`)
+- **三套黑红极简护眼主题**：暗色过渡（柔和暗绯炭灰径向微光）、纯色暗色、亮色主题一键切换；
+- **一键跳转 B 站 App 确认登录**：原生授权页直接拉起已登录的 B 站 App 确认登录（免输手机号/验证码），亦支持保存二维码扫码与桌面网页登录；
+- **熄屏后台播放 + 通知栏 / 锁屏 / 蓝牙耳机切歌**：基于 Android 官方 Media3 ExoPlayer + `MediaSessionService`；
+- **独立搜索与自由攒歌单**：搜歌不覆盖当前播放队列，点 `+` 加入播放列表、长按插播下一首，跨搜索混搭歌单自动本地持久化保存；
+- **可选局域网 `22333` AI 控制接口**：在设置中一键开启并复制手机局域网地址，兼容电脑版全套 AI 点歌 / 混排接口。
 
 ### 方式二：从源码自行编译
 环境要求：Windows 10 (19041+) / Windows 11 + [.NET 9.0 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)

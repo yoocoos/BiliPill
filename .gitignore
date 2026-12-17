@@ -30,6 +30,16 @@ appsettings.Local.json
 *.cookie
 cookies.txt
 
+# Android / Gradle build outputs & local SDK paths
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+
 # Python cache
 __pycache__/
 *.pyc
