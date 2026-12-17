@@ -26,9 +26,15 @@
 
 <br/><br/>
 
-**点击头像展开的控制面板（扫码登录 / 万能链接直连 / 歌单 / 音量 / 透明度 / 尺寸）**
+**点击头像展开的控制面板（Windows 桌面版）**
 
-<img src="docs/preview-panel.png" width="380" alt="BiliPill Menu Panel" />
+<img src="docs/preview-panel.png" width="360" alt="BiliPill Menu Panel" />
+
+<br/><br/>
+
+**Android 手机版实机效果（暗色过渡主题 + 环形进度条 + 自由攒歌单）**
+
+<img src="docs/preview-android.png" width="280" alt="BiliPill Android Preview" />
 
 </div>
 
